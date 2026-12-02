@@ -70,13 +70,13 @@ export function SmartDiscoverySection({ selectedDestination, setSelectedDestinat
               <span className="w-2 h-2 rounded-full bg-[#D2FC00] animate-ping"></span>
               <span>GEO-PIN TARGET</span>
             </span>
-            <span>Accurate to 15 meters</span>
+            <span>Indore Campus Hubs</span>
           </div>
 
           {/* Big Input */}
           <div className="relative flex flex-col sm:flex-row items-center gap-3">
             <div className="relative flex-1 w-full flex items-center bg-stone-800 rounded-2xl border border-stone-700 px-4 py-3.5">
-              <span className="text-xl mr-2">📍</span>
+              <MapPin className="w-5 h-5 text-[#D2FC00] mr-2 shrink-0" />
               <input
                 type="text"
                 value={currentInput}

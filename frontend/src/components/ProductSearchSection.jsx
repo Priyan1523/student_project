@@ -3,11 +3,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Search, Filter, Star, CheckCircle, MapPin, Wifi, Wind, 
   UtensilsCrossed, Users, Phone, ExternalLink, RotateCcw, 
-  ChevronDown, Layers, Navigation, Check, Map as MapIcon, ListFilter, RefreshCw
+  ChevronDown, Layers, Navigation, Check, Map as MapIcon, ListFilter,
+  RefreshCw, Heart, Scale, AlertCircle, ShieldCheck, Clock
 } from 'lucide-react';
 import { LeafletMapView } from './LeafletMapView';
 import { api } from '../services/api';
-import { MOCK_LISTINGS, POPULAR_DESTINATIONS } from '../data/mockData';
+import { POPULAR_DESTINATIONS } from '../data/mockData';
 
 export function ProductSearchSection({ 
   selectedDestination, 
@@ -15,7 +16,13 @@ export function ProductSearchSection({
   onViewDetails, 
   onContact,
   userLocation,
-  onUserLocationFound
+  onUserLocationFound,
+  compareList = [],
+  onToggleCompare,
+  favoriteIds = [],
+  onToggleFavorite,
+  recentlyViewed = [],
+  refreshTrigger = 0
 }) {
   const [activeCategory, setActiveCategory] = useState('all');
   const [budgetFilter, setBudgetFilter] = useState('all');
@@ -24,21 +31,20 @@ export function ProductSearchSection({
   const [onlyFoodIncluded, setOnlyFoodIncluded] = useState(false);
   const [onlyAc, setOnlyAc] = useState(false);
   const [onlyWifi, setOnlyWifi] = useState(false);
+  const [onlySavedFavorites, setOnlySavedFavorites] = useState(false);
   const [hoveredListingId, setHoveredListingId] = useState(null);
   const [searchFilterText, setSearchFilterText] = useState('');
   
   // View mode: 'split' or 'map_full'
   const [viewMode, setViewMode] = useState('split');
 
-  // Backend listings state
+  // Backend listings state (strictly from real database, no silent fake fallback)
   const [rawListings, setRawListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [apiError, setApiError] = useState(null);
 
-  // Destination info
   const currentDestObj = POPULAR_DESTINATIONS.find(d => d.id === selectedDestination) || POPULAR_DESTINATIONS[0];
 
-  // Fetch listings from backend API
   const loadListings = async () => {
     setLoading(true);
     setApiError(null);
@@ -49,15 +55,11 @@ export function ProductSearchSection({
         params.lng = userLocation.lng;
       }
       const res = await api.getListings(params);
-      if (res.data && res.data.length > 0) {
-        setRawListings(res.data);
-      } else {
-        setRawListings(MOCK_LISTINGS);
-      }
+      setRawListings(res.data || []);
     } catch (err) {
-      console.warn("Falling back to local cache:", err);
-      setApiError("Connected to offline cache");
-      setRawListings(MOCK_LISTINGS);
+      console.error("Failed to fetch listings from backend API:", err);
+      setApiError(err.message || "Unable to reach the NearU Indore database server. Please ensure the backend server is running.");
+      setRawListings([]);
     } finally {
       setLoading(false);
     }
@@ -65,16 +67,19 @@ export function ProductSearchSection({
 
   useEffect(() => {
     loadListings();
-  }, [userLocation]);
+  }, [userLocation, refreshTrigger]);
 
-  // Client-side filtering across live listings
+  // Client-side filtering across live database listings
   const filteredListings = useMemo(() => {
-    const listToFilter = rawListings.length > 0 ? rawListings : MOCK_LISTINGS;
-
-    return listToFilter.filter(item => {
+    return rawListings.filter(item => {
       // 1. Category filter
       if (activeCategory !== 'all') {
         if (item.category !== activeCategory) return false;
+      }
+
+      // 1b. Saved Favorites filter
+      if (onlySavedFavorites && !favoriteIds.includes(item.id)) {
+        return false;
       }
 
       // 2. Text search
@@ -107,15 +112,16 @@ export function ProductSearchSection({
 
       // 6. Amenities
       const amenitiesStr = Array.isArray(item.amenities) ? item.amenities.join(' ').toLowerCase() : '';
-      if (onlyFoodIncluded && !amenitiesStr.includes('food') && !amenitiesStr.includes('thali') && !amenitiesStr.includes('mess')) return false;
-      if (onlyAc && !amenitiesStr.includes('ac')) return false;
+      const foodChargesStr = (item.food_charges || '').toLowerCase();
+      if (onlyFoodIncluded && !amenitiesStr.includes('food') && !amenitiesStr.includes('thali') && !amenitiesStr.includes('mess') && !foodChargesStr.includes('included')) return false;
+      if (onlyAc && !amenitiesStr.includes('ac') && !amenitiesStr.includes('air condition')) return false;
       if (onlyWifi && !amenitiesStr.includes('wi-fi') && !amenitiesStr.includes('wifi')) return false;
 
       return true;
     });
   }, [
     rawListings, activeCategory, budgetFilter, distanceFilter, 
-    ratingFilter, onlyFoodIncluded, onlyAc, onlyWifi, searchFilterText
+    ratingFilter, onlyFoodIncluded, onlyAc, onlyWifi, onlySavedFavorites, favoriteIds, searchFilterText
   ]);
 
   const resetAllFilters = () => {
@@ -126,6 +132,7 @@ export function ProductSearchSection({
     setOnlyFoodIncluded(false);
     setOnlyAc(false);
     setOnlyWifi(false);
+    setOnlySavedFavorites(false);
     setSearchFilterText('');
   };
 
@@ -136,6 +143,7 @@ export function ProductSearchSection({
     onlyFoodIncluded,
     onlyAc,
     onlyWifi,
+    onlySavedFavorites,
     searchFilterText.length > 0
   ].filter(Boolean).length;
 
@@ -160,7 +168,7 @@ export function ProductSearchSection({
 
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
             <p className="text-sm text-stone-600 max-w-sm font-medium">
-              Verified hostels, mess tiffins, and essentials in Indore. Interactive Leaflet map with GPS accuracy.
+              Verified hostels, mess tiffins, and essentials in Indore. Compare up to 4 stays side-by-side or save favorites.
             </p>
 
             {/* View Mode Toggle */}
@@ -188,6 +196,24 @@ export function ProductSearchSection({
             </div>
           </div>
         </div>
+
+        {/* Recently Viewed Bar (if any) */}
+        {recentlyViewed.length > 0 && (
+          <div className="mb-6 flex items-center gap-2 overflow-x-auto py-2 px-4 rounded-2xl bg-white border border-stone-200/80 shadow-2xs">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-stone-400 flex items-center gap-1 flex-shrink-0">
+              <Clock className="w-3.5 h-3.5" /> Recently Viewed:
+            </span>
+            {recentlyViewed.map((rv) => (
+              <button
+                key={rv.id}
+                onClick={() => onViewDetails(rv)}
+                className="px-3 py-1 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-bold text-stone-800 whitespace-nowrap cursor-pointer transition-colors"
+              >
+                {rv.name} (₹{rv.price.toLocaleString('en-IN')})
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Dynamic Location Title & Destination Switcher */}
         <div className="bg-white rounded-3xl p-5 sm:p-6 border border-stone-200/90 shadow-sm mb-8">
@@ -230,8 +256,6 @@ export function ProductSearchSection({
 
           {/* Filter Bar */}
           <div className="pt-4 flex flex-col gap-4">
-            
-            {/* Category Tabs: All, Hostels/Stays, Food & Mess, Essentials */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div className="flex items-center gap-1.5 bg-stone-100 p-1 rounded-2xl overflow-x-auto">
                 {[
@@ -269,8 +293,6 @@ export function ProductSearchSection({
 
             {/* Dropdown Filters & Amenity Toggles */}
             <div className="flex flex-wrap items-center gap-2 pt-2 text-xs">
-              
-              {/* Budget Filter */}
               <select
                 value={budgetFilter}
                 onChange={(e) => setBudgetFilter(e.target.value)}
@@ -282,7 +304,6 @@ export function ProductSearchSection({
                 <option value="above7k">Above ₹7,000</option>
               </select>
 
-              {/* Distance Filter */}
               <select
                 value={distanceFilter}
                 onChange={(e) => setDistanceFilter(e.target.value)}
@@ -293,7 +314,6 @@ export function ProductSearchSection({
                 <option value="1km">Within 1 km</option>
               </select>
 
-              {/* Rating Filter */}
               <select
                 value={ratingFilter}
                 onChange={(e) => setRatingFilter(e.target.value)}
@@ -303,7 +323,6 @@ export function ProductSearchSection({
                 <option value="4.5">⭐ 4.5+ Rated</option>
               </select>
 
-              {/* Toggle: Food Included */}
               <button
                 type="button"
                 onClick={() => setOnlyFoodIncluded(!onlyFoodIncluded)}
@@ -317,7 +336,6 @@ export function ProductSearchSection({
                 <span>Food included</span>
               </button>
 
-              {/* Toggle: AC */}
               <button
                 type="button"
                 onClick={() => setOnlyAc(!onlyAc)}
@@ -331,7 +349,6 @@ export function ProductSearchSection({
                 <span>AC</span>
               </button>
 
-              {/* Toggle: Wi-Fi */}
               <button
                 type="button"
                 onClick={() => setOnlyWifi(!onlyWifi)}
@@ -345,7 +362,19 @@ export function ProductSearchSection({
                 <span>Wi-Fi</span>
               </button>
 
-              {/* Reset button if any filter active */}
+              <button
+                type="button"
+                onClick={() => setOnlySavedFavorites(!onlySavedFavorites)}
+                className={`px-3 py-1.5 rounded-xl border flex items-center gap-1.5 font-bold transition-colors cursor-pointer ${
+                  onlySavedFavorites
+                    ? 'bg-rose-600 text-white border-rose-600'
+                    : 'bg-stone-100 text-stone-700 border-stone-200 hover:bg-stone-200'
+                }`}
+              >
+                <Heart className={`w-3.5 h-3.5 ${onlySavedFavorites ? 'fill-white' : ''}`} />
+                <span>Saved ({favoriteIds.length})</span>
+              </button>
+
               {activeFiltersCount > 0 && (
                 <button
                   type="button"
@@ -386,6 +415,19 @@ export function ProductSearchSection({
                     <RefreshCw className="w-8 h-8 mx-auto text-stone-400 animate-spin mb-3" />
                     <h4 className="text-base font-bold text-stone-900">Loading verified Indore inventory...</h4>
                   </div>
+                ) : apiError ? (
+                  <div className="bg-rose-50 rounded-3xl p-8 border border-rose-200 text-center space-y-3">
+                    <AlertCircle className="w-8 h-8 mx-auto text-rose-600" />
+                    <h4 className="text-base font-bold text-rose-900">Live Database Connection Error</h4>
+                    <p className="text-xs text-rose-700 max-w-md mx-auto">{apiError}</p>
+                    <button
+                      onClick={loadListings}
+                      className="px-4 py-2 rounded-xl bg-[#121417] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Retry API Connection</span>
+                    </button>
+                  </div>
                 ) : filteredListings.length === 0 ? (
                   <motion.div 
                     initial={{ opacity: 0 }}
@@ -408,7 +450,9 @@ export function ProductSearchSection({
                     const photos = Array.isArray(listing.photos) ? listing.photos : listing.images || [];
                     const photoUrl = photos[0] || 'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=800&q=80';
                     const amenities = Array.isArray(listing.amenities) ? listing.amenities : [];
-                    const distanceStr = listing.distance_text || listing.distance || 'Near DAVV';
+                    const distanceStr = listing.distance_text || listing.distance || `Near ${listing.area}`;
+                    const isFavorited = favoriteIds.includes(listing.id);
+                    const isCompared = compareList.some((c) => c.id === listing.id);
 
                     return (
                       <motion.div
@@ -427,7 +471,7 @@ export function ProductSearchSection({
                         }`}
                       >
                         {/* Thumbnail Image */}
-                        <div className="relative w-full sm:w-48 h-44 rounded-2xl overflow-hidden bg-stone-100 flex-shrink-0">
+                        <div className="relative w-full sm:w-48 h-48 rounded-2xl overflow-hidden bg-stone-100 flex-shrink-0">
                           <img 
                             src={photoUrl} 
                             alt={listing.name} 
@@ -439,13 +483,28 @@ export function ProductSearchSection({
                             </span>
                           </div>
 
+                          {/* Favorite Heart Button */}
+                          {onToggleFavorite && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleFavorite(listing);
+                              }}
+                              title={isFavorited ? 'Remove from favorites' : 'Save to favorites'}
+                              className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 hover:bg-white flex items-center justify-center shadow-sm cursor-pointer transition-transform hover:scale-110"
+                            >
+                              <Heart className={`w-4 h-4 ${isFavorited ? 'fill-rose-500 text-rose-500' : 'text-stone-700'}`} />
+                            </button>
+                          )}
+
                           <div className="absolute bottom-2.5 left-2.5">
                             <span className="px-2 py-0.5 rounded-md bg-white/90 backdrop-blur-md text-stone-900 text-[10px] font-bold flex items-center gap-1 shadow-sm">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                              <span className={`w-1.5 h-1.5 rounded-full ${listing.available_units === 0 ? 'bg-rose-500' : 'bg-emerald-500'}`}></span>
                               <span>
                                 {listing.available_units !== null && listing.available_units !== undefined
-                                  ? (listing.available_units === 0 ? 'Full / 0 left' : `${listing.available_units} beds left`)
-                                  : (listing.statusText || 'Available')}
+                                  ? (listing.available_units === 0 ? 'Full / 0 left' : `${listing.available_units} beds/slots left`)
+                                  : 'Contact to confirm'}
                               </span>
                             </span>
                           </div>
@@ -457,11 +516,11 @@ export function ProductSearchSection({
                             {/* Name & Star Rating */}
                             <div className="flex items-start justify-between gap-3 mb-2">
                               <div>
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                   <h3 className="text-xl font-bold font-display text-stone-900">{listing.name}</h3>
                                   {(listing.is_verified || listing.verified) && (
                                     <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded">
-                                      <Check className="w-3 h-3 stroke-[3]" /> Verified
+                                      <Check className="w-3 h-3 stroke-[3]" /> {listing.verification_label || 'Verified'}
                                     </span>
                                   )}
                                 </div>
@@ -469,19 +528,19 @@ export function ProductSearchSection({
                               </div>
 
                               {/* Rating Pill */}
-                              <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-100 border border-stone-200">
+                              <div className="flex items-center gap-1 px-2 py-1 rounded-lg bg-stone-100 border border-stone-200 flex-shrink-0">
                                 <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                                <span className="text-xs font-bold text-stone-900">{listing.rating || '4.5'}</span>
-                                <span className="text-[10px] text-stone-400">({listing.review_count || listing.reviewsCount || 1})</span>
+                                <span className="text-xs font-bold text-stone-900">{listing.rating || 'New'}</span>
+                                <span className="text-[10px] text-stone-400">({listing.review_count || 0})</span>
                               </div>
                             </div>
 
-                            {/* Distance & Price */}
-                            <div className="flex items-center gap-3 my-2 text-xs">
+                            {/* Distance, Price & Deposit Transparency */}
+                            <div className="flex flex-wrap items-center gap-2.5 my-2 text-xs">
                               <span className="font-extrabold text-base text-stone-900">
                                 {listing.price === 0 ? 'Free / Walk-in' : `₹${listing.price.toLocaleString('en-IN')}`}
                                 <span className="text-xs font-normal text-stone-500 ml-0.5">
-                                  /{listing.price_period || listing.priceUnit?.replace('/', '') || 'month'}
+                                  /{listing.price_period || 'month'}
                                 </span>
                               </span>
                               <span className="text-stone-300">|</span>
@@ -489,6 +548,11 @@ export function ProductSearchSection({
                                 <MapPin className="w-3 h-3" />
                                 <span>{distanceStr}</span>
                               </span>
+                              {listing.security_deposit !== null && listing.security_deposit !== undefined && (
+                                <span className="text-[11px] font-semibold text-stone-600 bg-stone-100 px-2 py-0.5 rounded-md">
+                                  Deposit: ₹{Number(listing.security_deposit).toLocaleString('en-IN')}
+                                </span>
+                              )}
                             </div>
 
                             {/* Amenities pills */}
@@ -506,12 +570,27 @@ export function ProductSearchSection({
                             </div>
                           </div>
 
-                          {/* Action Buttons: View Details & Contact */}
-                          <div className="pt-4 mt-4 border-t border-stone-100 flex items-center justify-between gap-3">
-                            <div className="text-[11px] text-stone-500 flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                              <span className="font-medium">Direct connection</span>
-                            </div>
+                          {/* Action Buttons: Compare, View Details & Contact */}
+                          <div className="pt-4 mt-4 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">
+                            {onToggleCompare ? (
+                              <button
+                                type="button"
+                                onClick={() => onToggleCompare(listing)}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer transition-all ${
+                                  isCompared
+                                    ? 'bg-[#D2FC00] text-black border-black font-extrabold'
+                                    : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200'
+                                }`}
+                              >
+                                <Scale className="w-3.5 h-3.5" />
+                                <span>{isCompared ? 'Comparing ✓' : '+ Compare'}</span>
+                              </button>
+                            ) : (
+                              <div className="text-[11px] text-stone-500 flex items-center gap-1.5">
+                                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                <span className="font-medium">Direct connection</span>
+                              </div>
+                            )}
 
                             <div className="flex items-center gap-2">
                               <button

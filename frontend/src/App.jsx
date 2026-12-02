@@ -4,17 +4,24 @@ import { Hero } from './components/Hero';
 import { CategoryGrid } from './components/CategoryGrid';
 import { TrustDifferentiator } from './components/TrustDifferentiator';
 import { ProductSearchSection } from './components/ProductSearchSection';
+import { MessDiscoverySection } from './components/MessDiscoverySection';
+import { BudgetPlannerSection } from './components/BudgetPlannerSection';
+import { RoommateMatcherSection } from './components/RoommateMatcherSection';
+import { CommunitySection } from './components/CommunitySection';
+import { StarterKitSection } from './components/StarterKitSection';
 import { SmartDiscoverySection } from './components/SmartDiscoverySection';
 import { AiAssistantSection } from './components/AiAssistantSection';
 import { FinalCta } from './components/FinalCta';
 import { Footer } from './components/Footer';
 
-// Modals
+// Modals & Drawers
 import { ListingModal } from './components/ListingModal';
 import { ContactModal } from './components/ContactModal';
 import { ListPlaceModal } from './components/ListPlaceModal';
 import { AuthModal } from './components/AuthModal';
 import { AddReviewModal } from './components/AddReviewModal';
+import { ComparisonDrawer } from './components/ComparisonDrawer';
+import { ProviderDashboardModal } from './components/ProviderDashboardModal';
 
 import { MOCK_LISTINGS, POPULAR_DESTINATIONS } from './data/mockData';
 import { api } from './services/api';
@@ -23,6 +30,7 @@ export default function App() {
   const [selectedDestination, setSelectedDestination] = useState('iet-davv');
   const [searchQuery, setSearchQuery] = useState('IET-DAVV');
   const [userLocation, setUserLocation] = useState(null); // { lat, lng }
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   // Current logged in user
   const [currentUser, setCurrentUser] = useState(() => {
@@ -33,26 +41,102 @@ export default function App() {
     }
   });
 
+  // Comparison list (up to 4 listings)
+  const [compareList, setCompareList] = useState([]);
+
+  // Favorites state (synced with backend when logged in + localStorage fallback)
+  const [favoriteIds, setFavoriteIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('nearu_favorites') || '[]');
+    } catch {
+      return [];
+    }
+  });
+
+  // Recently viewed listings
+  const [recentlyViewed, setRecentlyViewed] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('nearu_recent') || '[]');
+    } catch {
+      return [];
+    }
+  });
+
   // Modal states
   const [detailListing, setDetailListing] = useState(null);
   const [contactListing, setContactListing] = useState(null);
   const [isListPlaceOpen, setIsListPlaceOpen] = useState(false);
+  const [isProviderDashboardOpen, setIsProviderDashboardOpen] = useState(false);
   const [authModal, setAuthModal] = useState({ isOpen: false, mode: 'login' });
-  const [isAddReviewOpen, setIsAddReviewOpen] = useState(false);
+  const [reviewModal, setReviewModal] = useState({ isOpen: false, listingId: 1, listingName: 'Campus View PG' });
 
-  // Check health on mount
+  // Check health & sync favorites on mount / login
   useEffect(() => {
-    api.checkHealth().then(res => {
-      console.log('Backend connected:', res);
-    }).catch(err => {
-      console.log('Backend offline or running locally:', err);
-    });
+    api.checkHealth().catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (currentUser) {
+      api.getFavorites()
+        .then((res) => {
+          if (Array.isArray(res.data)) {
+            const ids = res.data.map((f) => f.listing_id);
+            setFavoriteIds(ids);
+            localStorage.setItem('nearu_favorites', JSON.stringify(ids));
+          }
+        })
+        .catch(() => {});
+    }
+  }, [currentUser]);
 
   const handleLogout = () => {
     localStorage.removeItem('nearu_token');
     localStorage.removeItem('nearu_user');
     setCurrentUser(null);
+  };
+
+  // Toggle favorite
+  const handleToggleFavorite = async (listing) => {
+    const id = listing.id;
+    const exists = favoriteIds.includes(id);
+    const updated = exists ? favoriteIds.filter((x) => x !== id) : [...favoriteIds, id];
+    setFavoriteIds(updated);
+    localStorage.setItem('nearu_favorites', JSON.stringify(updated));
+
+    if (currentUser) {
+      try {
+        await api.toggleFavorite(id);
+      } catch (err) {
+        console.error('Could not sync favorite with server:', err);
+      }
+    }
+  };
+
+  // Toggle compare (max 4)
+  const handleToggleCompare = (listing) => {
+    setCompareList((prev) => {
+      const exists = prev.some((item) => item.id === listing.id);
+      if (exists) {
+        return prev.filter((item) => item.id !== listing.id);
+      }
+      if (prev.length >= 4) {
+        alert('You can compare up to 4 listings at a time.');
+        return prev;
+      }
+      return [...prev, listing];
+    });
+  };
+
+  // View details + record in recently viewed
+  const handleViewDetails = (listing) => {
+    if (!listing) return;
+    setDetailListing(listing);
+    setRecentlyViewed((prev) => {
+      const filtered = prev.filter((item) => item.id !== listing.id);
+      const next = [{ id: listing.id, name: listing.name, price: listing.price || 0, area: listing.area, photos: listing.photos, images: listing.images, address: listing.address, description: listing.description, amenities: listing.amenities, subcategory: listing.subcategory, category: listing.category, price_period: listing.price_period, security_deposit: listing.security_deposit, electricity_charges: listing.electricity_charges, food_charges: listing.food_charges, curfew_time: listing.curfew_time, verification_label: listing.verification_label, statusText: listing.statusText, phone: listing.phone, whatsapp: listing.whatsapp }, ...filtered].slice(0, 5);
+      localStorage.setItem('nearu_recent', JSON.stringify(next));
+      return next;
+    });
   };
 
   // Search handler
@@ -79,21 +163,28 @@ export default function App() {
     }
   };
 
-  const handleSelectListingById = (id) => {
-    const found = MOCK_LISTINGS.find(item => item.id === id);
-    if (found) {
-      setDetailListing(found);
+  const handleSelectListingById = async (id) => {
+    try {
+      const res = await api.getListingById(id);
+      if (res.data) {
+        handleViewDetails(res.data);
+        return;
+      }
+    } catch {
+      const found = MOCK_LISTINGS.find(item => item.id === id);
+      if (found) handleViewDetails(found);
     }
   };
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#121417] selection:bg-[#D2FC00] selection:text-black">
-      {/* 1. Navbar with Auth Status */}
+      {/* 1. Navbar */}
       <Navbar 
         currentUser={currentUser}
         onLogout={handleLogout}
         onOpenAuth={(mode) => setAuthModal({ isOpen: true, mode: mode || 'login' })}
         onOpenListPlace={() => setIsListPlaceOpen(true)}
+        onOpenProviderDashboard={() => setIsProviderDashboardOpen(true)}
         onNavigateSection={handleNavigateSection}
       />
 
@@ -108,52 +199,107 @@ export default function App() {
           onSelectListing={handleSelectListingById}
         />
 
-        {/* 3. Section 2: "You just arrived. We know the drill." (Category Grid) */}
+        {/* 3. Category Grid */}
         <CategoryGrid 
           onSelectCategory={(cat) => {
-            handleNavigateSection('stays');
+            if (cat === 'food') {
+              handleNavigateSection('food');
+            } else if (cat === 'essentials') {
+              handleNavigateSection('essentials');
+            } else {
+              handleNavigateSection('stays');
+            }
           }}
         />
 
-        {/* 4. Section 3: Trust Differentiator ("Not just listings. Real local tea. ☕") */}
+        {/* 4. Trust Differentiator */}
         <TrustDifferentiator 
-          onOpenAddReview={() => setIsAddReviewOpen(true)}
+          onOpenAddReview={() => setReviewModal({ isOpen: true, listingId: 1, listingName: 'Campus View PG' })}
         />
 
-        {/* 5. Section 4: Product Preview & Leaflet Map with GPS & Category Filter */}
+        {/* 5. Live Stays & Map Search with Comparison & Favorites */}
         <ProductSearchSection 
           selectedDestination={selectedDestination}
           setSelectedDestination={setSelectedDestination}
-          onViewDetails={(listing) => setDetailListing(listing)}
+          onViewDetails={handleViewDetails}
           onContact={(listing) => setContactListing(listing)}
           userLocation={userLocation}
           onUserLocationFound={(coords) => setUserLocation(coords)}
+          compareList={compareList}
+          onToggleCompare={handleToggleCompare}
+          favoriteIds={favoriteIds}
+          onToggleFavorite={handleToggleFavorite}
+          recentlyViewed={recentlyViewed}
+          refreshTrigger={refreshTrigger}
         />
 
-        {/* 6. Section 5: Smart Discovery ("Tell us where you're going. We'll handle the rest.") */}
+        {/* 6. Dedicated Mess & Tiffin Discovery (Feature D) */}
+        <MessDiscoverySection
+          onViewDetails={handleViewDetails}
+          onContact={(listing) => setContactListing(listing)}
+          currentUser={currentUser}
+        />
+
+        {/* 7. Student Budget & Cost-of-Living Planner (Feature B) */}
+        <BudgetPlannerSection
+          onViewDetails={handleViewDetails}
+          onContact={(listing) => setContactListing(listing)}
+        />
+
+        {/* 8. Privacy-First Roommate Compatibility & Matching (Feature F) */}
+        <RoommateMatcherSection
+          currentUser={currentUser}
+          onOpenAuth={(mode) => setAuthModal({ isOpen: true, mode: mode || 'login' })}
+        />
+
+        {/* 9. New-in-Indore Starter Kit & Survival Checklist (Feature C) */}
+        <StarterKitSection
+          currentUser={currentUser}
+          selectedDestination={selectedDestination}
+          onSelectDestination={(dest) => setSelectedDestination(dest)}
+        />
+
+        {/* 10. Smart Vicinity Discovery */}
         <SmartDiscoverySection 
           selectedDestination={selectedDestination}
           setSelectedDestination={setSelectedDestination}
-          onViewDetails={(listing) => setDetailListing(listing)}
+          onViewDetails={handleViewDetails}
         />
 
-        {/* 7. Section 6: Future / AI Feature ("Need a local recommendation?") */}
+        {/* 11. Ask NearU — Grounded AI Local Assistant (Feature G) */}
         <AiAssistantSection 
           onExploreListings={() => handleNavigateSection('stays')}
+          onViewDetails={handleViewDetails}
         />
 
-        {/* 8. Final CTA ("Your city. Your people. Your shortcut.") */}
+        {/* 12. Student Community & Local Q&A Forum (Feature H) */}
+        <CommunitySection
+          currentUser={currentUser}
+          onOpenAuth={(mode) => setAuthModal({ isOpen: true, mode: mode || 'login' })}
+        />
+
+        {/* 13. Final CTA */}
         <FinalCta 
           onExploreIndore={() => handleNavigateSection('stays')}
           onListPlace={() => setIsListPlaceOpen(true)}
         />
       </main>
 
-      {/* 9. Footer */}
+      {/* 14. Footer */}
       <Footer 
         onNavigateSection={handleNavigateSection}
         onOpenListPlace={() => setIsListPlaceOpen(true)}
         onOpenAuth={(mode) => setAuthModal({ isOpen: true, mode: mode || 'login' })}
+      />
+
+      {/* Side-by-Side Comparison Floating Bar & Modal (Feature A) */}
+      <ComparisonDrawer
+        compareList={compareList}
+        onRemoveCompare={(id) => setCompareList((prev) => prev.filter((item) => item.id !== id))}
+        onClearCompare={() => setCompareList([])}
+        onViewDetails={handleViewDetails}
+        onContact={(listing) => setContactListing(listing)}
+        userLocation={userLocation}
       />
 
       {/* Modals */}
@@ -161,6 +307,10 @@ export default function App() {
         listing={detailListing}
         onClose={() => setDetailListing(null)}
         onContact={(listing) => setContactListing(listing)}
+        onOpenReview={(id, name) => {
+          setDetailListing(null);
+          setReviewModal({ isOpen: true, listingId: id, listingName: name });
+        }}
       />
 
       <ContactModal 
@@ -172,26 +322,35 @@ export default function App() {
         isOpen={isListPlaceOpen}
         onClose={() => setIsListPlaceOpen(false)}
         onListingCreated={(newListing) => {
-          // Trigger view details of new listing
-          setDetailListing(newListing);
+          setRefreshTrigger((prev) => prev + 1);
+          handleViewDetails(newListing);
         }}
+      />
+
+      <ProviderDashboardModal
+        isOpen={isProviderDashboardOpen}
+        onClose={() => setIsProviderDashboardOpen(false)}
+        currentUser={currentUser}
+        onOpenListPlace={() => setIsListPlaceOpen(true)}
+        onListingsUpdated={() => setRefreshTrigger((prev) => prev + 1)}
       />
 
       <AuthModal 
         isOpen={authModal.isOpen}
         initialMode={authModal.mode}
         onClose={() => setAuthModal({ isOpen: false, mode: 'login' })}
-        onAuthSuccess={(user, token) => {
+        onAuthSuccess={(user) => {
           setCurrentUser(user);
         }}
       />
 
       <AddReviewModal 
-        isOpen={isAddReviewOpen}
-        targetListingId={detailListing ? detailListing.id : 1}
-        onClose={() => setIsAddReviewOpen(false)}
-        onReviewSubmitted={(newRev) => {
-          // Feedback
+        isOpen={reviewModal.isOpen}
+        targetListingId={reviewModal.listingId}
+        targetListingName={reviewModal.listingName}
+        onClose={() => setReviewModal({ ...reviewModal, isOpen: false })}
+        onReviewSubmitted={() => {
+          setRefreshTrigger((prev) => prev + 1);
         }}
       />
     </div>

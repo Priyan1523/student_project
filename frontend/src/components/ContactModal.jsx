@@ -35,13 +35,13 @@ export function ContactModal({ listing, onClose }) {
         {/* Modal Header */}
         <div className="mb-6">
           <div className="w-12 h-12 rounded-2xl bg-[#D2FC00] text-black flex items-center justify-center font-bold text-xl mb-3">
-            💬
+            <MessageCircle className="w-6 h-6 text-black" />
           </div>
           <h3 className="text-xl font-bold font-display text-stone-900">
             Contact {listing.name}
           </h3>
           <p className="text-xs text-stone-500 mt-1">
-            Verified direct landlord / manager connection in Indore
+            Direct connection with verified property owner or manager in Indore
           </p>
         </div>
 

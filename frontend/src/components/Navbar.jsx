@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { Compass, Menu, X, ArrowRight, ShieldCheck, Sparkles, MapPin, User, LogOut, GraduationCap, Briefcase } from 'lucide-react';
+import { Compass, Menu, X, ArrowRight, ShieldCheck, Sparkles, MapPin, User, LogOut, GraduationCap, Briefcase, Building2 } from 'lucide-react';
 
-export function Navbar({ currentUser, onLogout, onOpenAuth, onOpenListPlace, onNavigateSection }) {
+export function Navbar({ currentUser, onLogout, onOpenAuth, onOpenListPlace, onOpenProviderDashboard, onNavigateSection }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navLinks = [
-    { name: 'Explore', target: 'explore' },
     { name: 'Stays', target: 'stays' },
-    { name: 'Food', target: 'food' },
-    { name: 'Essentials', target: 'essentials' },
+    { name: 'Mess & Food', target: 'food' },
+    { name: 'Budget', target: 'budget' },
+    { name: 'Roommates', target: 'roommates' },
+    { name: 'Community', target: 'community' },
+    { name: 'Starter Kit', target: 'essentials' },
   ];
 
   const handleLinkClick = (target) => {
@@ -39,27 +41,33 @@ export function Navbar({ currentUser, onLogout, onOpenAuth, onOpenListPlace, onN
         </div>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden md:flex items-center gap-1 lg:gap-2 bg-stone-200/50 p-1 rounded-full border border-black/[0.04]">
+        <nav className="hidden lg:flex items-center gap-1 bg-stone-200/50 p-1 rounded-full border border-black/[0.04]">
           {navLinks.map((item) => (
             <button
               key={item.name}
               onClick={() => handleLinkClick(item.target)}
-              className="px-4 py-1.5 text-xs lg:text-sm font-semibold text-stone-700 hover:text-black rounded-full hover:bg-white transition-all duration-150 cursor-pointer"
+              className="px-3.5 py-1.5 text-xs font-semibold text-stone-700 hover:text-black rounded-full hover:bg-white transition-all duration-150 cursor-pointer"
             >
               {item.name}
             </button>
           ))}
           <button
-            onClick={onOpenListPlace}
-            className="px-4 py-1.5 text-xs lg:text-sm font-semibold text-stone-700 hover:text-black rounded-full hover:bg-white transition-all duration-150 flex items-center gap-1 cursor-pointer"
+            onClick={() => {
+              if (currentUser && onOpenProviderDashboard) {
+                onOpenProviderDashboard();
+              } else {
+                onOpenListPlace();
+              }
+            }}
+            className="px-3.5 py-1.5 text-xs font-semibold text-stone-700 hover:text-black rounded-full hover:bg-white transition-all duration-150 flex items-center gap-1 cursor-pointer"
           >
-            <span>For Owners</span>
+            <span>{currentUser ? 'Owner Hub' : 'For Owners'}</span>
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
           </button>
         </nav>
 
         {/* Desktop Actions */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden md:flex items-center gap-2.5">
           {currentUser ? (
             <div className="flex items-center gap-2 bg-stone-100 p-1.5 rounded-2xl border border-stone-200">
               <div className="flex items-center gap-1.5 px-3 py-1 bg-white rounded-xl shadow-xs">
@@ -68,13 +76,19 @@ export function Navbar({ currentUser, onLogout, onOpenAuth, onOpenListPlace, onN
                 ) : (
                   <GraduationCap className="w-3.5 h-3.5 text-emerald-600" />
                 )}
-                <span className="text-xs font-extrabold text-stone-900 truncate max-w-[120px]">
+                <span className="text-xs font-extrabold text-stone-900 truncate max-w-[110px]">
                   {currentUser.name || currentUser.username}
                 </span>
-                <span className="text-[10px] uppercase font-bold text-stone-400">
-                  ({currentUser.user_type || 'Student'})
-                </span>
               </div>
+              {onOpenProviderDashboard && (
+                <button
+                  onClick={onOpenProviderDashboard}
+                  title="Manage Listings & Enquiries"
+                  className="px-2.5 py-1 rounded-xl bg-stone-900 text-[#D2FC00] text-[11px] font-bold cursor-pointer"
+                >
+                  My Listings
+                </button>
+              )}
               <button
                 onClick={onLogout}
                 title="Log out"
@@ -145,13 +159,19 @@ export function Navbar({ currentUser, onLogout, onOpenAuth, onOpenListPlace, onN
           ))}
           <button
             onClick={() => {
-              onOpenListPlace();
+              if (currentUser && onOpenProviderDashboard) {
+                onOpenProviderDashboard();
+              } else {
+                onOpenListPlace();
+              }
               setMobileMenuOpen(false);
             }}
             className="w-full text-left px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-white rounded-xl transition-colors flex items-center justify-between"
           >
             <span>For Owners & Landlords</span>
-            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">List Free</span>
+            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">
+              {currentUser ? 'Owner Hub' : 'List Free'}
+            </span>
           </button>
 
           {!currentUser && (

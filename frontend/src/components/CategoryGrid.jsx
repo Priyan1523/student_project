@@ -7,7 +7,7 @@ export function CategoryGrid({ onSelectCategory }) {
     {
       id: 'stays',
       categoryKey: 'stays',
-      badge: '🏠 WHERE TO STAY?',
+      badge: 'Accommodation',
       headline: 'PGs · Hostels · Rooms',
       desc: 'Double sharing, single rooms, or budget hostels right outside your college gate. Zero brokerage, verified landlords only.',
       pillText: 'From ₹5,500/mo',
@@ -16,49 +16,49 @@ export function CategoryGrid({ onSelectCategory }) {
       cardBg: 'bg-white hover:border-black',
       gradientAccent: 'from-amber-100/40 to-transparent',
       stats: '140+ verified beds near DAVV & Bhawarkua',
-      sticker: 'Zero Brokerage 🛡️'
+      sticker: 'Zero Brokerage'
     },
     {
       id: 'food',
       categoryKey: 'food',
-      badge: '🍜 WHAT TO EAT?',
+      badge: 'Meals & Dining',
       headline: 'Mess · Tiffin · Cafes',
-      desc: 'No more tasteless hostel dal. Discover doorstep tiffin services, unlimited thali messes, and late-night study chai spots.',
+      desc: 'Discover reliable doorstep tiffin services, unlimited thali messes, and quiet study cafes near campus.',
       pillText: 'Starting ₹2,200/mo',
       tagColor: 'bg-amber-100 text-amber-900 border-amber-300',
       icon: Utensils,
       cardBg: 'bg-white hover:border-black',
       gradientAccent: 'from-orange-100/40 to-transparent',
       stats: 'Daily menus & trial meals available',
-      sticker: 'Ghar Ka Khana 🥘'
+      sticker: 'Home Style Food'
     },
     {
       id: 'essentials',
       categoryKey: 'essentials',
-      badge: '📍 WHAT’S AROUND?',
-      headline: 'Shops · Pharmacy · Essentials',
-      desc: '24/7 chemists, Xerox & exam prints, laundromats, and daily mart groceries within a 10-minute walking radius.',
+      badge: 'Local Essentials',
+      headline: 'Shops · Pharmacy · Utilities',
+      desc: '24/7 chemists, Xerox & stationery, laundromats, and daily grocery stores within a 10-minute walking radius.',
       pillText: 'Walking distance',
       tagColor: 'bg-blue-100 text-blue-900 border-blue-300',
       icon: MapPin,
       cardBg: 'bg-white hover:border-black',
       gradientAccent: 'from-sky-100/40 to-transparent',
       stats: 'Open 24/7 emergency services mapped',
-      sticker: 'Walkable Map 🚶'
+      sticker: 'Walkable Area'
     },
     {
       id: 'reviews',
       categoryKey: 'all',
-      badge: '👀 WHAT’S ACTUALLY GOOD?',
-      headline: 'Real reviews · Real people',
-      desc: 'The unvarnished truth about water supply, landlord curfews, Wi-Fi speed, and mess hygiene from actual students.',
-      pillText: 'Zero sugarcoating',
+      badge: 'Verified Feedback',
+      headline: 'Real reviews · Real students',
+      desc: 'Direct ratings on water supply, curfews, Wi-Fi reliability, and mess hygiene submitted by current students.',
+      pillText: 'Verified feedback',
       tagColor: 'bg-lime-100 text-lime-900 border-lime-400',
       icon: Eye,
       cardBg: 'bg-[#121417] text-white hover:border-[#D2FC00]',
       gradientAccent: 'from-[#D2FC00]/10 to-transparent',
-      stats: 'Rated by DAVV, IIM & Medicaps seniors',
-      sticker: 'Real Local Tea ☕',
+      stats: 'Rated by DAVV, IIM & Medi-Caps students',
+      sticker: 'Verified Students',
       isDark: true
     }
   ];
@@ -71,15 +71,15 @@ export function CategoryGrid({ onSelectCategory }) {
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-14 gap-6">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-stone-200/80 text-stone-800 text-xs font-bold uppercase tracking-wider mb-3">
-              <span>Freshers & Newcomer Protocol</span>
+              <span>Student City Directory</span>
             </div>
             <h2 className="text-4xl sm:text-5xl font-extrabold font-display tracking-tight text-[#121417] leading-tight">
-              You just arrived. <br />
-              <span className="text-stone-500">We know the drill.</span>
+              Everything in Indore, <br />
+              <span className="text-stone-500">tailored for students.</span>
             </h2>
           </div>
           <p className="text-base sm:text-lg text-stone-600 max-w-md font-medium">
-            Everything you need to settle into a new city, in one place. No endless broker phone calls or shady Facebook posts.
+            Everything you need to settle into Indore in one place. No unverified listings, hidden broker charges, or misleading photos.
           </p>
         </div>
 

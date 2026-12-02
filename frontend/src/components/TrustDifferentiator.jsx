@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Star, ShieldCheck, ThumbsUp, MessageSquarePlus, Check, Sparkles } from 'lucide-react';
+import { Star, ShieldCheck, ThumbsUp, MessageSquarePlus, Check, Sparkles, MapPin } from 'lucide-react';
 import { TRUST_REVIEWS } from '../data/mockData';
 
 export function TrustDifferentiator({ onOpenAddReview }) {
@@ -25,13 +25,12 @@ export function TrustDifferentiator({ onOpenAddReview }) {
         <div className="text-center max-w-3xl mx-auto mb-16">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white border border-stone-300 text-stone-900 text-xs font-bold uppercase tracking-wider mb-4 shadow-sm">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>100% Peer Vetted Data</span>
+            <span>Student Vetted Insights</span>
           </div>
 
           <h2 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold font-display tracking-tight text-[#121417] leading-[1.1] mb-4">
             Not just listings. <br />
-            Real local tea.{' '}
-            <span className="inline-block hover:scale-110 transition-transform cursor-pointer">☕</span>
+            Honest student reviews.
           </h2>
 
           <p className="text-base sm:text-lg text-stone-600 font-medium max-w-xl mx-auto">
@@ -61,8 +60,9 @@ export function TrustDifferentiator({ onOpenAddReview }) {
                       <span className="text-sm font-extrabold text-stone-900">{review.rating}</span>
                     </div>
 
-                    <span className="text-xs font-bold text-stone-700 bg-stone-100 px-2.5 py-1 rounded-lg">
-                      📍 {review.place}
+                    <span className="text-xs font-bold text-stone-700 bg-stone-100 px-2.5 py-1 rounded-lg flex items-center gap-1">
+                      <MapPin className="w-3 h-3 text-stone-500" />
+                      <span>{review.place}</span>
                     </span>
                   </div>
 
@@ -118,18 +118,18 @@ export function TrustDifferentiator({ onOpenAddReview }) {
         <div className="mt-12 max-w-2xl mx-auto p-4 sm:p-5 rounded-2xl bg-white/80 backdrop-blur-sm border border-stone-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-[#D2FC00] flex items-center justify-center font-bold text-base flex-shrink-0">
-              🗣️
+              <MessageSquarePlus className="w-5 h-5 text-stone-900" />
             </div>
             <div>
               <p className="text-xs sm:text-sm font-bold text-stone-900">Lived in an Indore PG or used a tiffin service?</p>
-              <p className="text-xs text-stone-500">Help the next batch of freshers dodge red flags.</p>
+              <p className="text-xs text-stone-500">Help the next batch of students find reliable accommodation.</p>
             </div>
           </div>
           <button
             onClick={onOpenAddReview}
             className="px-4 py-2 rounded-xl bg-[#121417] hover:bg-black text-white text-xs font-bold whitespace-nowrap cursor-pointer transition-transform hover:scale-105"
           >
-            Spill the tea →
+            Write a Review →
           </button>
         </div>
 

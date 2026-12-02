@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, ArrowRight, ShieldCheck, Mail, Lock, User, GraduationCap, Briefcase, KeyRound, Check, RefreshCw } from 'lucide-react';
+import { X, ArrowRight, ShieldCheck, Mail, Lock, User, GraduationCap, Briefcase, KeyRound, Check, RefreshCw, AlertCircle } from 'lucide-react';
 import { api } from '../services/api';
 
 export function AuthModal({ isOpen, onClose, initialMode = 'login', onAuthSuccess }) {
@@ -16,7 +16,6 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login', onAuthSucces
   // UI state
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [demoOtp, setDemoOtp] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
   if (!isOpen) return null;
@@ -25,7 +24,6 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login', onAuthSucces
     setErrorMsg('');
     setSuccessMsg('');
     setLoading(false);
-    setDemoOtp('');
   };
 
   const handleRegisterSubmit = async (e) => {
@@ -41,10 +39,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login', onAuthSucces
         user_type: userType
       });
 
-      if (res.otp) {
-        setDemoOtp(res.otp);
-      }
-      setSuccessMsg(`Verification code sent to ${email}`);
+      setSuccessMsg(res.message || `Verification code sent to ${email}`);
       setStep('otp');
     } catch (err) {
       setErrorMsg(err.message || 'Registration failed. Please check details.');
@@ -100,10 +95,9 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login', onAuthSucces
     setErrorMsg('');
     try {
       const res = await api.sendOtp(email);
-      if (res.otp) setDemoOtp(res.otp);
-      setSuccessMsg('A new OTP has been sent to your email.');
+      setSuccessMsg(res.message || 'A new verification code has been dispatched to your email.');
     } catch (err) {
-      setErrorMsg(err.message || 'Failed to resend OTP.');
+      setErrorMsg(err.message || 'Failed to resend verification code.');
     } finally {
       setLoading(false);
     }
@@ -133,27 +127,29 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login', onAuthSucces
               ? 'Verify Your Email' 
               : mode === 'login' 
                 ? 'Welcome Back to NearU' 
-                : 'Create Your Indore Pass'}
+                : 'Create Your Account'}
           </h3>
           <p className="text-xs text-stone-500 mt-1">
             {step === 'otp'
               ? `Enter the 6-digit verification code sent to ${email}`
               : mode === 'login'
-                ? 'Sign in to access verified landlord contacts & real local tea'
-                : 'Join Indore’s fastest student & newcomer community'}
+                ? 'Sign in to access verified landlord contacts and student reviews'
+                : 'Join Indore’s student and newcomer housing platform'}
           </p>
         </div>
 
         {/* Feedback Alert Messages */}
         {errorMsg && (
           <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
-            <span>⚠️ {errorMsg}</span>
+            <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+            <span>{errorMsg}</span>
           </div>
         )}
 
         {successMsg && (
           <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
-            <span>✓ {successMsg}</span>
+            <Check className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+            <span>{successMsg}</span>
           </div>
         )}
 
@@ -367,26 +363,16 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login', onAuthSucces
         {/* ----------------- STEP 2: EMAIL OTP VERIFICATION ----------------- */}
         {step === 'otp' && (
           <form onSubmit={handleVerifyOtpSubmit} className="space-y-5 animate-in fade-in duration-200">
-            {/* Demo Helper Badge */}
-            {demoOtp && (
-              <div className="p-3 rounded-2xl bg-[#D2FC00]/25 border border-stone-900/10 flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-stone-600 block">
-                    ⚡ Sandbox Email OTP
-                  </span>
-                  <span className="text-lg font-black tracking-widest font-mono text-stone-900">
-                    {demoOtp}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setOtp(demoOtp)}
-                  className="px-2.5 py-1 rounded-lg bg-stone-900 text-white text-[10px] font-bold cursor-pointer hover:bg-black"
-                >
-                  Autofill Code
-                </button>
+            {/* Email Dispatch Notice */}
+            <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 text-xs text-stone-600 flex items-start gap-2.5">
+              <Mail className="w-4 h-4 text-stone-700 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold text-stone-900">Check your inbox</p>
+                <p className="text-stone-500 mt-0.5">
+                  A 6-digit one-time passcode was sent to <span className="font-medium text-stone-800">{email}</span>. Please enter it below.
+                </p>
               </div>
-            )}
+            </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">

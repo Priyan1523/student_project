@@ -196,7 +196,7 @@ export const TRUST_REVIEWS = [
   {
     id: 1,
     rating: 4.6,
-    text: "Stayed here for 8 months. Food is actually decent 👀 Owner is chill too.",
+    text: "Stayed here for 8 months. Food is consistent and healthy. The owner is cooperative and responsive.",
     author: "Ananya",
     role: "IET Student",
     verifiedResident: true,

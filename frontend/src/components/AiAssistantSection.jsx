@@ -1,52 +1,60 @@
-import React, { useState } from 'react';
-import { Bot, Sparkles, Send, ArrowRight, CornerDownLeft, ShieldCheck, Check } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Bot, Sparkles, Send, ArrowRight, ShieldCheck, Check, MapPin } from 'lucide-react';
 import { AI_QUICK_PROMPTS } from '../data/mockData';
+import { api } from '../services/api';
 
-export function AiAssistantSection({ onExploreListings }) {
+export function AiAssistantSection({ onExploreListings, onViewDetails }) {
   const [activeQuery, setActiveQuery] = useState(AI_QUICK_PROMPTS[0]);
   const [inputVal, setInputVal] = useState('');
   const [isAnswering, setIsAnswering] = useState(false);
-  const [currentResponse, setCurrentResponse] = useState(
-    "Got you. I found 4 options within 2 km of IET-DAVV. Two include food and have verified resident reviews. 'Campus View PG' is 700m away with 2 beds left at ₹6,500/month."
-  );
+  const [currentResponse, setCurrentResponse] = useState('');
+  const [matches, setMatches] = useState([]);
+  const [followUps, setFollowUps] = useState([]);
 
-  const sampleResponses = {
-    [AI_QUICK_PROMPTS[0]]: "Got you. I found 4 options within 2 km of IET-DAVV. Two include food and have verified resident reviews. 'Campus View PG' is 700m away with 2 beds left at ₹6,500/month.",
-    [AI_QUICK_PROMPTS[1]]: "For Bhawarkua, 'Maa’s Kitchen' and 'Sharmaji Swad' are the top rated. Maa's Kitchen offers ₹2,500/mo unlimited thali, pure veg, and delivers within 15 minutes of ordering.",
-    [AI_QUICK_PROMPTS[2]]: "In Vijay Nagar Scheme 54, 'The Hive Modern Residency' has private AC single rooms at ₹8,500/mo with 300 Mbps Wi-Fi, chef meals, and biometric security.",
-    [AI_QUICK_PROMPTS[3]]: "'Apollo & MedPlus Chemist' opposite DAVV Gate 1 is open 24/7 with WhatsApp ordering (+91 98930 77112). They deliver medicines straight to campus hostels."
+  const executeAsk = async (queryText) => {
+    setActiveQuery(queryText);
+    setIsAnswering(true);
+    try {
+      const res = await api.askAssistant(queryText);
+      setCurrentResponse(res.answer || '');
+      setMatches(res.matches || []);
+      setFollowUps(res.follow_up_questions || []);
+    } catch (err) {
+      setCurrentResponse(
+        "Unable to reach the live NearU database assistant right now. Please check that the backend is online."
+      );
+      setMatches([]);
+      setFollowUps([]);
+    } finally {
+      setIsAnswering(false);
+    }
   };
 
+  useEffect(() => {
+    executeAsk(AI_QUICK_PROMPTS[0]);
+  }, []);
+
   const handleSelectPrompt = (prompt) => {
-    setActiveQuery(prompt);
-    setIsAnswering(true);
-    setTimeout(() => {
-      setCurrentResponse(sampleResponses[prompt] || "I scanned Indore databases and found 3 verified matches near your location with direct owner WhatsApp contacts.");
-      setIsAnswering(false);
-    }, 400);
+    executeAsk(prompt);
   };
 
   const handleCustomSubmit = (e) => {
     e.preventDefault();
     if (!inputVal.trim()) return;
-    setActiveQuery(inputVal.trim());
-    setIsAnswering(true);
-    setTimeout(() => {
-      setCurrentResponse(`Analyzing your request for "${inputVal}" in Indore. Found verified local options matching your budget and amenities!`);
-      setIsAnswering(false);
-      setInputVal('');
-    }, 500);
+    const q = inputVal.trim();
+    setInputVal('');
+    executeAsk(q);
   };
 
   return (
-    <section className="py-20 sm:py-24 bg-[#FAF8F5] relative border-t border-black/[0.05]">
+    <section id="assistant" className="py-20 sm:py-24 bg-[#FAF8F5] relative border-t border-black/[0.05]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
         
         {/* Section Header */}
         <div className="text-center max-w-2xl mx-auto mb-12">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-stone-100 text-stone-800 text-xs font-bold uppercase tracking-wider mb-3 border border-stone-200">
             <Sparkles className="w-3.5 h-3.5 text-black" />
-            <span>AI Local Scout</span>
+            <span>AI Local Scout · Grounded in Live DB</span>
           </div>
 
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-display tracking-tight text-[#121417] leading-tight mb-3">
@@ -54,7 +62,7 @@ export function AiAssistantSection({ onExploreListings }) {
           </h2>
 
           <p className="text-sm sm:text-base text-stone-600 font-medium">
-            Ask any specific question in plain Hindi/English. Our assistant knows Indore’s lanes, mess timings, and landlord vibes.
+            Ask any specific question in plain English, Hindi, or Hinglish. Our assistant queries real Indore listings, mess timings, and verified prices.
           </p>
         </div>
 
@@ -72,7 +80,7 @@ export function AiAssistantSection({ onExploreListings }) {
                   <span>NearU Scout AI</span>
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                 </h4>
-                <p className="text-[11px] text-stone-500">Trained on 4,000+ real Indore resident reviews</p>
+                <p className="text-[11px] text-stone-500">Zero hallucination · Queries real Indore database</p>
               </div>
             </div>
 
@@ -98,26 +106,70 @@ export function AiAssistantSection({ onExploreListings }) {
                 <Sparkles className="w-4 h-4 text-black" />
               </div>
 
-              <div className="max-w-[90%] sm:max-w-[80%] bg-[#F7F5F0] text-stone-900 rounded-2xl rounded-tl-xs px-4 py-3.5 text-sm font-medium leading-relaxed border border-stone-200 shadow-xs">
+              <div className="flex-1 bg-[#F7F5F0] text-stone-900 rounded-2xl rounded-tl-xs px-4 py-3.5 text-sm font-medium leading-relaxed border border-stone-200 shadow-xs">
                 {isAnswering ? (
                   <div className="flex items-center gap-1.5 text-xs text-stone-500 py-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-stone-500 animate-bounce"></span>
                     <span className="w-1.5 h-1.5 rounded-full bg-stone-500 animate-bounce [animation-delay:0.2s]"></span>
                     <span className="w-1.5 h-1.5 rounded-full bg-stone-500 animate-bounce [animation-delay:0.4s]"></span>
-                    <span className="ml-1">Scanning Indore listings...</span>
+                    <span className="ml-1">Scanning Indore database...</span>
                   </div>
                 ) : (
                   <>
                     <p className="text-stone-800">{currentResponse}</p>
+
+                    {/* Grounded Matched Listings */}
+                    {matches.length > 0 && (
+                      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {matches.map((item) => (
+                          <div
+                            key={item.id}
+                            onClick={() => onViewDetails && onViewDetails(item)}
+                            className="bg-white rounded-xl p-3 border border-stone-200 hover:border-black transition-all cursor-pointer flex flex-col justify-between"
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-2 mb-1">
+                                <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-stone-900 text-[#D2FC00]">
+                                  {item.subcategory || item.category}
+                                </span>
+                                <span className="text-xs font-extrabold text-stone-900">
+                                  {item.price === 0 ? '24/7 Walk-in' : `₹${item.price.toLocaleString('en-IN')}/${item.price_period}`}
+                                </span>
+                              </div>
+                              <h5 className="text-xs font-extrabold text-stone-900">{item.name}</h5>
+                              <p className="text-[11px] text-stone-500">{item.area}</p>
+                            </div>
+                            {Array.isArray(item.match_reasons) && item.match_reasons.length > 0 && (
+                              <div className="mt-2 pt-1.5 border-t border-stone-100 text-[10px] text-emerald-800 font-bold">
+                                ✓ {item.match_reasons.slice(0, 2).join(' · ')}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Follow-up suggestions */}
+                    {followUps.length > 0 && (
+                      <div className="mt-3 pt-2.5 border-t border-stone-200/80 text-xs text-stone-600">
+                        <span className="font-bold text-stone-800 block mb-1">Helpful follow-up to narrow down:</span>
+                        <ul className="list-disc list-inside text-[11px] space-y-0.5">
+                          {followUps.map((f, idx) => (
+                            <li key={idx}>{f}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
                     <div className="mt-3 pt-2.5 border-t border-stone-200/80 flex items-center justify-between text-xs">
                       <span className="text-[11px] font-bold text-emerald-800 flex items-center gap-1">
-                        <Check className="w-3 h-3 stroke-[3]" /> Verified Resident Match
+                        <Check className="w-3 h-3 stroke-[3]" /> Verified Database Results
                       </span>
                       <button
                         onClick={onExploreListings}
                         className="text-[11px] font-bold text-black hover:underline cursor-pointer flex items-center gap-1"
                       >
-                        <span>View PG Cards</span>
+                        <span>Explore All Listings</span>
                         <ArrowRight className="w-3 h-3" />
                       </button>
                     </div>
@@ -156,7 +208,7 @@ export function AiAssistantSection({ onExploreListings }) {
               type="text"
               value={inputVal}
               onChange={(e) => setInputVal(e.target.value)}
-              placeholder="Ask anything: e.g. Single room under ₹6k near DAVV with attached washroom..."
+              placeholder="Ask in English or Hinglish: e.g. Pure veg mess near Bhawarkua under 2500..."
               className="w-full bg-[#FAF8F5] border border-stone-300 rounded-2xl py-3 pl-4 pr-32 text-xs sm:text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-stone-900"
             />
             <button

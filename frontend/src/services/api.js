@@ -1,4 +1,5 @@
-const API_BASE = '/api/v1';
+const rawBase = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '';
+const API_BASE = `${rawBase.replace(/\/+$/, '')}/api/v1`;
 
 /**
  * Helper to execute JSON requests
@@ -60,6 +61,14 @@ export const api = {
     return request(`/listings/${id}${qs}`);
   },
 
+  compareListings: (listing_ids, coords = null) => request('/listings/compare', {
+    method: 'POST',
+    body: JSON.stringify({
+      listing_ids,
+      ...(coords && coords.lat && coords.lng ? { lat: coords.lat, lng: coords.lng } : {})
+    })
+  }),
+
   createListing: (data) => request('/listings', {
     method: 'POST',
     body: JSON.stringify(data)
@@ -70,7 +79,7 @@ export const api = {
     body: JSON.stringify(data)
   }),
 
-  // Reviews
+  // Reviews & Trust
   getListingReviews: (id) => request(`/listings/${id}/reviews`),
 
   addReview: (listingId, data) => request(`/listings/${listingId}/reviews`, {
@@ -78,10 +87,24 @@ export const api = {
     body: JSON.stringify(data)
   }),
 
-  // Auth & Email OTP
-  register: ({ email, password, name, user_type }) => request('/auth/register', {
+  updateReview: (reviewId, data) => request(`/reviews/${reviewId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data)
+  }),
+
+  upvoteReview: (reviewId) => request(`/reviews/${reviewId}/upvote`, {
+    method: 'POST'
+  }),
+
+  submitReport: (data) => request('/reports', {
     method: 'POST',
-    body: JSON.stringify({ email, password, name, user_type })
+    body: JSON.stringify(data)
+  }),
+
+  // Auth & Email OTP
+  register: ({ email, password, name, user_type, role }) => request('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ email, password, name, user_type, role })
   }),
 
   sendOtp: (email) => request('/auth/send-otp', {
@@ -105,5 +128,96 @@ export const api = {
   toggleFavorite: (listing_id) => request('/favorites', {
     method: 'POST',
     body: JSON.stringify({ listing_id })
-  })
+  }),
+
+  // Budget Planner
+  getBudget: () => request('/budget'),
+
+  calculateBudget: (data) => request('/budget', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+
+  // New-in-Indore Starter Kit
+  getStarterKit: (locality = 'iet-davv') => request(`/starter-kit?locality=${encodeURIComponent(locality)}`),
+
+  saveStarterChecklist: (data) => request('/starter-kit/checklist', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+
+  // Roommate Matching
+  getRoommateProfiles: (params = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, val]) => {
+      if (val !== undefined && val !== null && val !== '' && val !== 'all') {
+        query.append(key, val);
+      }
+    });
+    const qs = query.toString();
+    return request(`/roommates/profiles${qs ? `?${qs}` : ''}`);
+  },
+
+  saveRoommateProfile: (data) => request('/roommates/profiles', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+
+  sendRoommateRequest: (data) => request('/roommates/requests', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+
+  getRoommateRequests: () => request('/roommates/requests'),
+
+  // Community & Local Q&A
+  getCommunityPosts: (params = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, val]) => {
+      if (val !== undefined && val !== null && val !== '' && val !== 'all') {
+        query.append(key, val);
+      }
+    });
+    const qs = query.toString();
+    return request(`/community/posts${qs ? `?${qs}` : ''}`);
+  },
+
+  createCommunityPost: (data) => request('/community/posts', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+
+  addCommunityComment: (postId, content) => request(`/community/posts/${postId}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({ content })
+  }),
+
+  voteCommunityPost: (postId) => request(`/community/posts/${postId}/vote`, {
+    method: 'POST'
+  }),
+
+  // Enquiries & Provider Dashboard
+  createEnquiry: (data) => request('/enquiries', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+
+  getProviderDashboard: () => request('/provider/dashboard'),
+
+  updateEnquiryStatus: (enquiryId, status) => request(`/provider/enquiries/${enquiryId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status })
+  }),
+
+  // Ask NearU AI Assistant
+  askAssistant: (query) => request('/assistant/ask', {
+    method: 'POST',
+    body: JSON.stringify({ query })
+  }),
+
+  // Map POIs
+  getNearbyPois: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return request(`/map/pois${query ? `?${query}` : ''}`);
+  }
 };

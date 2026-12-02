@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Building2, CheckCircle2, ArrowRight, ShieldCheck, RefreshCw } from 'lucide-react';
+import { X, Building2, CheckCircle2, ArrowRight, ShieldCheck, RefreshCw, AlertCircle } from 'lucide-react';
 import { api } from '../services/api';
 
 export function ListPlaceModal({ isOpen, onClose, onListingCreated }) {
@@ -136,8 +136,9 @@ export function ListPlaceModal({ isOpen, onClose, onListingCreated }) {
             </div>
 
             {errorMsg && (
-              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
-                ⚠️ {errorMsg}
+              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{errorMsg}</span>
               </div>
             )}
 
@@ -166,10 +167,10 @@ export function ListPlaceModal({ isOpen, onClose, onListingCreated }) {
                     onChange={(e) => setFormData({ ...formData, categoryType: e.target.value })}
                     className="w-full px-3 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs sm:text-sm text-stone-900 focus:outline-none"
                   >
-                    <option value="pg">🏠 PG / Hostel</option>
-                    <option value="room">🚪 Private Room / Flat</option>
-                    <option value="mess">🍜 Mess / Tiffin Service</option>
-                    <option value="shop">💊 Essentials / Chemist</option>
+                    <option value="pg">PG / Student Hostel</option>
+                    <option value="room">Private Room / Shared Flat</option>
+                    <option value="mess">Mess / Tiffin Service</option>
+                    <option value="shop">Essentials / Pharmacy</option>
                   </select>
                 </div>
 

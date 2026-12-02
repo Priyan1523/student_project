@@ -1,23 +1,11 @@
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[cod]
-*$py.class
-*.pyc
-
 # Environment variables (Never commit real secrets)
 .env
 
-# Virtual Environments
-venv/
-env/
-ENV/
-
-# Instance folders & SQLite databases
-instance/*.db
-*.sqlite3
-
-# Node / Vite build
+# Node / Vite / MERN
 node_modules/
+backend/node_modules/
+backend/data/db/
+backend/seed/sqlite_snapshot.json
 frontend/node_modules/
 frontend/dist/
 .vite/

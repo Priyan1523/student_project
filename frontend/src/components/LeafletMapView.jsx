@@ -15,23 +15,23 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
 });
 
-// Custom HTML Pin Generator for Gen-Z Aesthetic
+// Custom HTML Pin Generator with Clean SVG Icons
 const createCustomPin = (category, isSelected = false) => {
   let bgColor = '#121417';
-  let emoji = '📍';
+  let svgIcon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>`;
   let borderColor = '#D2FC00';
 
   if (category === 'food') {
     bgColor = '#EA580C'; // Warm Orange
-    emoji = '🍜';
+    svgIcon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 2v6a3 3 0 0 1-3 3 3 3 0 0 1-3-3V2"></path><path d="M15 11v11"></path><path d="M5 2c0 4.5 2 7 4 7v13"></path></svg>`;
     borderColor = '#FED7AA';
   } else if (category === 'stays') {
-    bgColor = '#166534'; // Forest / Emerald
-    emoji = '🏠';
+    bgColor = '#166534'; // Emerald
+    svgIcon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>`;
     borderColor = '#D2FC00';
   } else if (category === 'essentials') {
     bgColor = '#0284C7'; // Blue
-    emoji = '💊';
+    svgIcon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M16 3h-8v4h8z"></path></svg>`;
     borderColor = '#BAE6FD';
   }
 
@@ -49,13 +49,12 @@ const createCustomPin = (category, isSelected = false) => {
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 18px;
         box-shadow: 0 8px 20px rgba(0,0,0,0.25);
         cursor: pointer;
         transition: transform 0.2s ease;
         ${pulseRing}
       ">
-        ${emoji}
+        ${svgIcon}
       </div>
     `,
     iconSize: [38, 38],
@@ -175,7 +174,7 @@ export function LeafletMapView({
               ${place.category.toUpperCase()}
             </span>
             <span style="font-size: 11px; font-weight: 700; color: #D97706;">
-              ⭐ ${place.rating || '4.5'}
+              Rating: ${place.rating || '4.5'}
             </span>
           </div>
           <h4 style="margin: 0; font-size: 14px; font-weight: 800; color: #111827;">${place.name}</h4>
@@ -186,7 +185,7 @@ export function LeafletMapView({
               <small style="font-size: 10px; font-weight: 500; color: #6B7280;">${place.price_period ? `/${place.price_period}` : ''}</small>
             </span>
             <span style="font-size: 11px; font-weight: 700; color: #059669;">
-              📍 ${place.distance_text || place.distance || 'Near DAVV'}
+              ${place.distance_text || place.distance || 'Near DAVV'}
             </span>
           </div>
         </div>
@@ -297,7 +296,7 @@ export function LeafletMapView({
             className="w-full sm:w-auto px-4 py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-900 font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm transition-transform hover:scale-105 cursor-pointer disabled:opacity-60"
           >
             <Crosshair className={`w-4 h-4 text-emerald-600 ${locatingUser ? 'animate-spin' : ''}`} />
-            <span>{locatingUser ? 'Detecting GPS...' : '📍 Use Current Location'}</span>
+            <span>{locatingUser ? 'Detecting GPS...' : 'Use Current Location'}</span>
           </button>
         </div>
       </div>
@@ -338,10 +337,20 @@ export function LeafletMapView({
       {selectedPlace && (
         <div className="p-4 bg-white border-t border-stone-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in slide-in-from-bottom duration-200">
           <div className="flex items-center gap-3">
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-xl flex-shrink-0 ${
-              selectedPlace.category === 'food' ? 'bg-orange-100' : selectedPlace.category === 'stays' ? 'bg-emerald-100' : 'bg-blue-100'
+            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 ${
+              selectedPlace.category === 'food' 
+                ? 'bg-orange-100 text-orange-700' 
+                : selectedPlace.category === 'stays' 
+                  ? 'bg-emerald-100 text-emerald-700' 
+                  : 'bg-blue-100 text-blue-700'
             }`}>
-              {selectedPlace.category === 'food' ? '🍜' : selectedPlace.category === 'stays' ? '🏠' : '💊'}
+              {selectedPlace.category === 'food' ? (
+                <Utensils className="w-6 h-6" />
+              ) : selectedPlace.category === 'stays' ? (
+                <Home className="w-6 h-6" />
+              ) : (
+                <Pill className="w-6 h-6" />
+              )}
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -361,7 +370,7 @@ export function LeafletMapView({
                 <small className="text-stone-400 font-normal">{selectedPlace.price_period ? `/${selectedPlace.price_period}` : ''}</small>
               </span>
               <span className="text-[11px] font-bold text-emerald-700">
-                📍 {selectedPlace.distance_text || selectedPlace.distance || 'Nearby'}
+                {selectedPlace.distance_text || selectedPlace.distance || 'Nearby'}
               </span>
             </div>
 

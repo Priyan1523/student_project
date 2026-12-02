@@ -46,36 +46,33 @@ export function Hero({
           
           {/* Left Hero Content */}
           <div className="lg:col-span-7 flex flex-col items-start text-left">
-            {/* Gen-Z Tag Pill */}
+            {/* Tag Pill */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-stone-900 text-white text-xs font-semibold tracking-wide mb-6 shadow-sm border border-stone-800">
               <span className="w-2 h-2 rounded-full bg-[#D2FC00]"></span>
-              <span>Indore’s #1 Gen-Z City Companion</span>
+              <span>Indore Student Accommodation Guide</span>
               <span className="text-stone-400">·</span>
-              <span className="text-[#D2FC00] font-bold">100% Student Verified</span>
+              <span className="text-[#D2FC00] font-bold">Verified Listings & Reviews</span>
             </div>
 
             {/* Hero Headline */}
             <h1 className="text-5xl sm:text-6xl xl:text-7xl font-extrabold font-display text-[#121417] tracking-tight leading-[1.08] mb-6">
-              New city? <br />
+              New to Indore? <br />
               <span className="relative inline-block mt-1">
-                <span className="relative z-10">Say less.</span>
+                <span className="relative z-10">Find trusted student living.</span>
                 <span className="absolute left-0 bottom-2 w-full h-4 bg-[#D2FC00] -z-0 rounded-sm -rotate-1"></span>
-              </span>{' '}
-              <span className="inline-block transform hover:rotate-12 transition-transform duration-200 cursor-default">
-                😎
               </span>
             </h1>
 
             {/* Subheading */}
             <p className="text-lg sm:text-xl text-stone-600 font-normal leading-relaxed max-w-2xl mb-8">
-              Find trusted PGs, hostels, food & everyday essentials around your destination — without asking 47 people on WhatsApp.
+              Find verified PGs, hostels, mess services & everyday student essentials around your college or office in Indore.
             </p>
 
             {/* Large Destination Search Bar */}
             <div className="w-full max-w-xl">
               <div className="text-xs font-bold uppercase tracking-wider text-stone-500 mb-2 flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-stone-800" />
-                <span>📍 Where are you headed?</span>
+                <span>Where are you headed?</span>
               </div>
 
               <form 
