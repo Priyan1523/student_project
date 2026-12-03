@@ -122,9 +122,55 @@ Indore, Madhya Pradesh
   }
 }
 
+/**
+ * Send Safety Companion SOS email ONLY when SMTP is genuinely configured.
+ * Never simulates delivery if SMTP credentials are absent.
+ */
+async function sendSafetySosEmail({ toEmail, contactName, senderName, destinationLabel, mapLink, shareUrl, note }) {
+  const { server, port, username, password, fromEmail, useTls } = config.smtp;
+  if (!server || !username || !password) {
+    return {
+      success: false,
+      delivered: false,
+      reason: 'SMTP email transport is not configured on the server.',
+    };
+  }
+
+  const textBody = `EMERGENCY SOS ALERT from ${senderName} (via NearU Safety Companion)
+
+Destination / Context: ${destinationLabel || 'Not specified'}
+Note: ${note || 'Emergency SOS triggered by user'}
+${mapLink ? `Latest Consented Map Coordinates: ${mapLink}\n` : ''}${shareUrl ? `Live Safety Status Link: ${shareUrl}\n` : ''}
+Please try reaching ${senderName} immediately by phone or emergency services (112 / 1090).
+`;
+
+  try {
+    const transporter = nodemailer.createTransport({
+      host: server,
+      port,
+      secure: port === 465,
+      requireTLS: useTls && port !== 465,
+      auth: { user: username, pass: password },
+      connectionTimeout: 10000,
+    });
+
+    await transporter.sendMail({
+      from: fromEmail,
+      to: toEmail,
+      subject: `SOS Alert from ${senderName} - NearU Safety Companion`,
+      text: textBody,
+    });
+
+    return { success: true, delivered: true, recipient: contactName || toEmail };
+  } catch (err) {
+    return { success: false, delivered: false, reason: err.message };
+  }
+}
+
 module.exports = {
   generateSecureOtp,
   hashOtp,
   verifyOtpHash,
   sendOtpEmail,
+  sendSafetySosEmail,
 };

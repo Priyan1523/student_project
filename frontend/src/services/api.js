@@ -1,5 +1,6 @@
 const rawBase = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '';
-const API_BASE = `${rawBase.replace(/\/+$/, '')}/api/v1`;
+const cleanBase = rawBase.replace(/\/+$/, '').replace(/\/api\/v1$/i, '');
+const API_BASE = `${cleanBase}/api/v1`;
 
 /**
  * Helper to execute JSON requests
@@ -219,5 +220,91 @@ export const api = {
   getNearbyPois: (params = {}) => {
     const query = new URLSearchParams(params).toString();
     return request(`/map/pois${query ? `?${query}` : ''}`);
-  }
+  },
+
+  // Hyperlocal Noticeboard
+  getNotices: (params = {}) => {
+    const query = new URLSearchParams(
+      Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null))
+    ).toString();
+    return request(`/notices${query ? `?${query}` : ''}`);
+  },
+  createNotice: (data) => request('/notices', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  updateNotice: (noticeId, data) => request(`/notices/${noticeId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data)
+  }),
+  deleteNotice: (noticeId) => request(`/notices/${noticeId}`, {
+    method: 'DELETE'
+  }),
+  toggleNoticeBookmark: (noticeId) => request(`/notices/${noticeId}/bookmark`, {
+    method: 'POST'
+  }),
+  contactNoticeOwner: (noticeId, data) => request(`/notices/${noticeId}/contact`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  reportNotice: (noticeId, reason) => request(`/notices/${noticeId}/report`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  }),
+
+  // Safety Companion
+  getSafetyContacts: () => request('/safety/contacts'),
+  addSafetyContact: (data) => request('/safety/contacts', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  deleteSafetyContact: (contactId) => request(`/safety/contacts/${contactId}`, {
+    method: 'DELETE'
+  }),
+  getActiveSafetySession: () => request('/safety/sessions/active'),
+  startSafetySession: (data) => request('/safety/sessions', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  updateSafetySession: (sessionId, data) => request(`/safety/sessions/${sessionId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data)
+  }),
+  triggerSafetySos: (data) => request('/safety/sos', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  getSharedSafetyStatus: (shareToken) => request(`/safety/share/${shareToken}`),
+  getSafetyReports: (params = {}) => {
+    const query = new URLSearchParams(
+      Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null))
+    ).toString();
+    return request(`/safety/reports${query ? `?${query}` : ''}`);
+  },
+  createSafetyReport: (data) => request('/safety/reports', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+
+  // Hidden Gems Discovery
+  getHiddenGems: (params = {}) => {
+    const query = new URLSearchParams(
+      Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined && v !== null))
+    ).toString();
+    return request(`/hidden-gems${query ? `?${query}` : ''}`);
+  },
+  suggestHiddenGem: (data) => request('/hidden-gems', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  toggleGemRecommend: (gemId) => request(`/hidden-gems/${gemId}/recommend`, {
+    method: 'POST'
+  }),
+
+  // Live Crowd & Waiting-Time Indicator
+  getListingCrowd: (listingId) => request(`/listings/${listingId}/crowd`),
+  submitListingCrowd: (listingId, data) => request(`/listings/${listingId}/crowd`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  })
 };

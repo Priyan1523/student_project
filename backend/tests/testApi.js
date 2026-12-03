@@ -5,7 +5,10 @@ const assert = require('assert');
 const http = require('http');
 const { connectDB } = require('../config/db');
 const { createApp } = require('../server');
-const { User, Review, ForumComment, UserChecklist, UserBudget } = require('../models');
+const {
+  User, Review, ForumComment, UserChecklist, UserBudget,
+  Listing, Notice, TrustedContact, SafetySession, SafetyReport, CrowdReport, ListingReport
+} = require('../models');
 
 async function jsonRequest(baseUrl, path, { method = 'GET', body = null, headers = {} } = {}) {
   const res = await fetch(`${baseUrl}${path}`, {
@@ -219,15 +222,204 @@ async function runTests() {
     assert.strictEqual(r.status, 200);
     assert(r.data.data.length >= 1);
 
+    console.log('\n--- 15. Testing Hyperlocal Noticeboard (CRUD, Bookmark, Contact, Ownership) ---');
+    r = await jsonRequest(baseUrl, '/notices');
+    assert.strictEqual(r.status, 200);
+    assert(r.data.data.length >= 1, 'Seeded notices should be present');
+    const seededNoticeId = r.data.data[0].id;
+
+    const createNoticeRes = await jsonRequest(baseUrl, '/notices', {
+      method: 'POST',
+      headers: authHeaders,
+      body: {
+        title: 'Found Scientific Calculator near Engineering Block',
+        description: 'Casio fx-991ES found near Gate 2 bench around 4 PM.',
+        category: 'Lost & Found',
+        location_name: 'Khandwa Road',
+        expiry_option: '24h',
+      },
+    });
+    assert.strictEqual(createNoticeRes.status, 201);
+    const createdNoticeId = createNoticeRes.data.data.id;
+
+    r = await jsonRequest(baseUrl, `/notices/${createdNoticeId}/bookmark`, {
+      method: 'POST',
+      headers: authHeaders,
+    });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.data.is_bookmarked, true);
+
+    r = await jsonRequest(baseUrl, `/notices/${createdNoticeId}`, {
+      method: 'PATCH',
+      headers: authHeaders,
+      body: { title: 'Found Casio fx-991ES near IET Gate 2' },
+    });
+    assert.strictEqual(r.status, 200);
+    assert(r.data.data.title.includes('IET Gate 2'));
+
+    r = await jsonRequest(baseUrl, `/notices/${seededNoticeId}/contact`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: { message: 'Is this still available?', contact_info: 'Hostel Block B' },
+    });
+    assert.strictEqual(r.status, 200);
+
+    r = await jsonRequest(baseUrl, `/notices/${createdNoticeId}`, {
+      method: 'DELETE',
+      headers: authHeaders,
+    });
+    assert.strictEqual(r.status, 200);
+
+    console.log('\n--- 16. Testing Safety Companion (Contacts, Session, Share Link, Honest SOS, Reports) ---');
+    const addContactRes = await jsonRequest(baseUrl, '/safety/contacts', {
+      method: 'POST',
+      headers: authHeaders,
+      body: { name: 'Parent Contact', phone: '+919826000111', relationship: 'Parent' },
+    });
+    assert.strictEqual(addContactRes.status, 201);
+    const safetyContactId = addContactRes.data.data.id;
+
+    const startSessionRes = await jsonRequest(baseUrl, '/safety/sessions', {
+      method: 'POST',
+      headers: authHeaders,
+      body: {
+        destination_label: 'Evening Library Walk',
+        location_consent_given: true,
+        latitude: 22.6812,
+        longitude: 75.8794,
+        check_in_minutes: 30,
+        selected_contact_ids: [safetyContactId],
+      },
+    });
+    assert.strictEqual(startSessionRes.status, 201);
+    const sessionObj = startSessionRes.data.data;
+    assert(sessionObj.share_token);
+
+    r = await jsonRequest(baseUrl, `/safety/share/${sessionObj.share_token}`);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.data.data.destination_label, 'Evening Library Walk');
+
+    const sosRes = await jsonRequest(baseUrl, '/safety/sos', {
+      method: 'POST',
+      headers: authHeaders,
+      body: { session_id: sessionObj.id, note: 'Test SOS alert check' },
+    });
+    assert.strictEqual(sosRes.status, 200);
+    assert.strictEqual(typeof sosRes.data.sos_delivered, 'boolean');
+
+    r = await jsonRequest(baseUrl, `/safety/sessions/${sessionObj.id}`, {
+      method: 'PATCH',
+      headers: authHeaders,
+      body: { action: 'complete' },
+    });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.data.data.status, 'completed');
+
+    const safetyReportRes = await jsonRequest(baseUrl, '/safety/reports', {
+      method: 'POST',
+      headers: authHeaders,
+      body: {
+        category: 'Poorly Lit Area',
+        area: 'Bhawarkua',
+        severity: 'moderate',
+        description: 'Streetlight pole near corner shop needs repair.',
+      },
+    });
+    assert.strictEqual(safetyReportRes.status, 201);
+    assert.strictEqual(safetyReportRes.data.data.is_verified, false);
+    assert.strictEqual(safetyReportRes.data.data.source_type, 'community_submitted');
+
+    await SafetyReport.deleteOne({ id: safetyReportRes.data.data.id });
+    await SafetySession.deleteOne({ id: sessionObj.id });
+    await TrustedContact.deleteOne({ id: safetyContactId });
+
+    console.log('\n--- 17. Testing Hidden Gems Discovery & Duplicate Prevention ---');
+    await Listing.deleteMany({ name: 'Test Secret Chai Corner' });
+    r = await jsonRequest(baseUrl, '/hidden-gems');
+    assert.strictEqual(r.status, 200);
+    assert(r.data.data.length >= 1, 'Seeded hidden gems should be present');
+
+    const gemCreateRes = await jsonRequest(baseUrl, '/hidden-gems', {
+      method: 'POST',
+      headers: authHeaders,
+      body: {
+        name: 'Test Secret Chai Corner',
+        gem_category: 'Hidden Cafes',
+        area: 'Khandwa Road',
+        budget_note: 'Under ₹60 per person',
+        description: 'Peaceful courtyard seating behind the stationery lane.',
+      },
+    });
+    assert.strictEqual(gemCreateRes.status, 201);
+    const createdGemId = gemCreateRes.data.data.id;
+
+    // Duplicate gem check must reject with 409
+    const dupGemRes = await jsonRequest(baseUrl, '/hidden-gems', {
+      method: 'POST',
+      headers: authHeaders,
+      body: {
+        name: 'Test Secret Chai Corner',
+        gem_category: 'Hidden Cafes',
+        area: 'Khandwa Road',
+        description: 'Duplicate entry check',
+      },
+    });
+    assert.strictEqual(dupGemRes.status, 409);
+
+    r = await jsonRequest(baseUrl, `/hidden-gems/${createdGemId}/recommend`, {
+      method: 'POST',
+      headers: authHeaders,
+    });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.data.recommended, false);
+
+    r = await jsonRequest(baseUrl, `/hidden-gems/${createdGemId}/recommend`, {
+      method: 'POST',
+      headers: authHeaders,
+    });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.data.recommended, true);
+
+    await Listing.deleteMany({ name: 'Test Secret Chai Corner' });
+
+    console.log('\n--- 18. Testing Live Crowd & Waiting-Time Indicator + Spam Rate Limit ---');
+    const allListingsForCrowd = await jsonRequest(baseUrl, '/listings');
+    const crowdListingId = allListingsForCrowd.data.data[0].id;
+    const crowdGetBefore = await jsonRequest(baseUrl, `/listings/${crowdListingId}/crowd`);
+    assert.strictEqual(crowdGetBefore.status, 200);
+    assert(crowdGetBefore.data.summary);
+
+    const crowdSubmitRes = await jsonRequest(baseUrl, `/listings/${crowdListingId}/crowd`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: { crowd_level: 'Moderate Crowd', wait_time_minutes: 10, note: 'Steady lunch rush' },
+    });
+    assert.strictEqual(crowdSubmitRes.status, 201);
+    assert.strictEqual(crowdSubmitRes.data.summary.crowd_level, 'Moderate Crowd');
+
+    // Immediate repeat submission by same user for same listing must return 429 cooldown
+    const crowdSpamRes = await jsonRequest(baseUrl, `/listings/${crowdListingId}/crowd`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: { crowd_level: 'High Crowd', wait_time_minutes: 25 },
+    });
+    assert.strictEqual(crowdSpamRes.status, 429);
+
+    if (crowdSubmitRes.data.data?.id) {
+      await CrowdReport.deleteOne({ id: crowdSubmitRes.data.data.id });
+    }
+
     // Clean up test user and its checklist/budget
     const testUserDoc = await User.findOne({ email: testEmail });
     if (testUserDoc) {
       await UserChecklist.deleteOne({ user_id: testUserDoc.id });
       await UserBudget.deleteOne({ user_id: testUserDoc.id });
+      await Notice.deleteMany({ user_id: testUserDoc.id });
+      await ListingReport.deleteMany({ user_id: testUserDoc.id });
       await User.deleteOne({ id: testUserDoc.id });
     }
 
-    console.log('\n>>> ALL 14 MERN BACKEND API TEST SUITES PASSED SUCCESSFULLY! <<<');
+    console.log('\n>>> ALL 18 MERN BACKEND API TEST SUITES PASSED SUCCESSFULLY! <<<');
   } finally {
     server.close();
   }

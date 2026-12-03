@@ -2,23 +2,71 @@ const express = require('express');
 const cors = require('cors');
 const config = require('./config/env');
 const { connectDB } = require('./config/db');
+const { seedDatabase } = require('./seed/seedDb');
 const apiV1 = require('./routes');
+
+let seedPromise = null;
+
+async function ensureDbReady() {
+  await connectDB();
+  if (!config.isTesting && !seedPromise) {
+    seedPromise = seedDatabase({ skipIfPopulated: true }).catch((err) => {
+      seedPromise = null;
+      throw err;
+    });
+  }
+  if (seedPromise) {
+    await seedPromise;
+  }
+}
+
+function isOriginAllowed(origin) {
+  if (!origin) return true;
+  if (config.corsOrigins.includes('*') || config.corsOrigins.includes(origin)) {
+    return true;
+  }
+  // Allow Vercel deployment and preview URLs for the same project
+  if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)) {
+    return true;
+  }
+  return false;
+}
 
 function createApp() {
   const app = express();
 
   app.use(
     cors({
-      origin: config.corsOrigins,
+      origin(origin, callback) {
+        if (isOriginAllowed(origin)) {
+          return callback(null, true);
+        }
+        return callback(new Error(`Origin ${origin} not allowed by CORS`));
+      },
       credentials: true,
     })
   );
   app.use(express.json({ limit: '5mb' }));
   app.use(express.urlencoded({ extended: true }));
 
+  // Ensure MongoDB connection and initial catalog seed on serverless / API requests
+  app.use('/api', async (_req, res, next) => {
+    try {
+      await ensureDbReady();
+      return next();
+    } catch (err) {
+      console.error('[NearU DB Connection Error]', err);
+      return res.status(503).json({
+        success: false,
+        error: 'Service Unavailable',
+        message: err.message || 'Database connection failed',
+      });
+    }
+  });
+
   app.use('/api/v1', apiV1);
 
-  // JSON 404 handler matching Flask backend behavior
+  // JSON 404 handler matching API contract
   app.use((_req, res) => {
     res.status(404).json({
       success: false,
@@ -42,7 +90,7 @@ function createApp() {
 }
 
 async function startServer() {
-  await connectDB();
+  await ensureDbReady();
   console.log(`Connected to MongoDB: ${config.mongoUri}`);
 
   const app = createApp();

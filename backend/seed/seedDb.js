@@ -1,4 +1,5 @@
 const { connectDB } = require('../config/db');
+const { seedExtensionFeatures } = require('./seedExtensions');
 const {
   getNextSequence,
   User,
@@ -32,8 +33,26 @@ async function ensureUser({ username, email, name, role, user_type, password }) 
   return user;
 }
 
-async function seedDatabase() {
+async function seedDatabase({ skipIfPopulated = false } = {}) {
   await connectDB();
+  if (skipIfPopulated) {
+    const [listingCount, userCount] = await Promise.all([
+      Listing.countDocuments(),
+      User.countDocuments(),
+    ]);
+    if (listingCount > 0 && userCount > 0) {
+      // Ensure new feature collections are seeded once even on an already populated DB
+      const [su, ru, pu] = await Promise.all([
+        User.findOne({ username: 'ananya_iet' }),
+        User.findOne({ username: 'rahul_davv' }),
+        User.findOne({ username: 'priya_tech' }),
+      ]);
+      if (su && ru && pu) {
+        await seedExtensionFeatures({ studentUser: su, rahulUser: ru, priyaUser: pu });
+      }
+      return;
+    }
+  }
   console.log('Ensuring initial student & owner users...');
 
   const studentUser = await ensureUser({
@@ -537,6 +556,8 @@ async function seedDatabase() {
       upvotes: 12,
     }).save();
   }
+
+  await seedExtensionFeatures({ studentUser, rahulUser, priyaUser });
 
   console.log('MongoDB database seeding completed successfully!');
 }

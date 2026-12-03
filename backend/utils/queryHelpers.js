@@ -52,12 +52,13 @@ async function getUsersByIds(userIds) {
   return map;
 }
 
-function serializeListings(listings, reviewsMap, { targetLat = null, targetLng = null } = {}) {
+function serializeListings(listings, reviewsMap, { targetLat = null, targetLng = null, crowdMap = null } = {}) {
   return listings.map((item) =>
     item.toDict({
       targetLat,
       targetLng,
       publishedReviews: reviewsMap.get(item.id) || [],
+      crowdSummary: crowdMap ? crowdMap.get(item.id) || null : null,
     })
   );
 }

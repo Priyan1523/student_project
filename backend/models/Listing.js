@@ -46,6 +46,14 @@ const listingSchema = new mongoose.Schema(
     availability_confirmed_at: { type: Date, default: null },
     price_updated_at: { type: Date, default: null },
 
+    // Hidden Gems Discovery fields
+    is_hidden_gem: { type: Boolean, default: false, index: true },
+    gem_category: { type: String, default: null, index: true },
+    budget_note: { type: String, default: null },
+    suggested_by_user_id: { type: Number, default: null },
+    recommendation_count: { type: Number, default: 0 },
+    recommended_by: { type: [Number], default: [] },
+
     owner_id: { type: Number, default: null, index: true },
   },
   { collection: 'listings' }
@@ -152,7 +160,7 @@ function computeReviewStats(publishedReviews) {
   return { avgRating, reviewCount: publishedReviews.length, aspectRatings };
 }
 
-listingSchema.methods.toDict = function toDict({ targetLat = null, targetLng = null, publishedReviews = [] } = {}) {
+listingSchema.methods.toDict = function toDict({ targetLat = null, targetLng = null, publishedReviews = [], crowdSummary = null } = {}) {
   const { avgRating, reviewCount, aspectRatings } = computeReviewStats(publishedReviews);
   const distKm = targetLat && targetLng ? this.calculateDistanceKm(targetLat, targetLng) : null;
 
@@ -235,6 +243,11 @@ listingSchema.methods.toDict = function toDict({ targetLat = null, targetLng = n
     distance_km: distKm,
     distance_text: distStr,
     distance: distStr,
+    is_hidden_gem: Boolean(this.is_hidden_gem),
+    gem_category: this.gem_category || null,
+    budget_note: this.budget_note || null,
+    recommendation_count: this.recommendation_count || 0,
+    crowd_summary: crowdSummary || null,
     owner_id: this.owner_id,
   };
 };

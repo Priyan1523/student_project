@@ -10,6 +10,7 @@ const {
 } = require('../models');
 const { jwtRequired, optionalJwt } = require('../middleware/auth');
 const { AREA_MAP } = require('../data/starterKitData');
+const { getCrowdSummariesByListingIds } = require('../utils/crowdSummaryHelper');
 const {
   makeCaseInsensitiveRegex,
   parseBoolFlag,
@@ -123,6 +124,14 @@ function buildListingFilterQuery(qs) {
     });
   }
 
+  if (parseBoolFlag(qs.hidden_gems)) {
+    andClauses.push({ is_hidden_gem: true });
+  }
+
+  if (qs.gem_category && String(qs.gem_category).toLowerCase() !== 'all') {
+    andClauses.push({ gem_category: String(qs.gem_category).trim() });
+  }
+
   return andClauses.length === 1 ? andClauses[0] : { $and: andClauses };
 }
 
@@ -159,8 +168,12 @@ router.get('/listings', async (req, res, next) => {
     const radiusKm = parseOptionalNumber(req.query.radius_km);
     const minRating = parseOptionalNumber(req.query.min_rating);
 
-    const reviewsMap = await getPublishedReviewsByListingIds(allResults.map((l) => l.id));
-    let processed = serializeListings(allResults, reviewsMap, { targetLat, targetLng });
+    const listingIds = allResults.map((l) => l.id);
+    const [reviewsMap, crowdMap] = await Promise.all([
+      getPublishedReviewsByListingIds(listingIds),
+      getCrowdSummariesByListingIds(listingIds),
+    ]);
+    let processed = serializeListings(allResults, reviewsMap, { targetLat, targetLng, crowdMap });
 
     processed = processed.filter((item) => {
       if (minRating !== null && (item.rating === null || item.rating < minRating)) {
@@ -323,12 +336,20 @@ router.get('/listings/:listingId', async (req, res, next) => {
     const targetLat = parseOptionalNumber(req.query.lat);
     const targetLng = parseOptionalNumber(req.query.lng);
 
-    const reviews = await Review.find({ listing_id: listing.id, status: { $ne: 'hidden' } }).sort({
-      created_at: -1,
-    });
+    const [reviews, crowdMap] = await Promise.all([
+      Review.find({ listing_id: listing.id, status: { $ne: 'hidden' } }).sort({
+        created_at: -1,
+      }),
+      getCrowdSummariesByListingIds([listing.id]),
+    ]);
     const usersMap = await getUsersByIds(reviews.map((r) => r.user_id));
 
-    const data = listing.toDict({ targetLat, targetLng, publishedReviews: reviews });
+    const data = listing.toDict({
+      targetLat,
+      targetLng,
+      publishedReviews: reviews,
+      crowdSummary: crowdMap.get(listing.id) || null,
+    });
     data.reviews = reviews.map((r) => r.toDict({ user: usersMap.get(r.user_id), listing }));
 
     return res.status(200).json({ success: true, data });

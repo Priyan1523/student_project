@@ -5,11 +5,20 @@ const dotenv = require('dotenv');
 dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
 dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
 
-const rawOrigins = process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173,http://localhost:5175,http://127.0.0.1:5175,http://localhost:3000';
+const rawOrigins =
+  process.env.CORS_ORIGINS ||
+  'http://localhost:5173,http://127.0.0.1:5173,http://localhost:5175,http://127.0.0.1:5175,http://localhost:3000';
 const corsOrigins = rawOrigins
   .split(',')
   .map((o) => o.trim())
   .filter(Boolean);
+
+if (process.env.VERCEL_URL) {
+  corsOrigins.push(`https://${process.env.VERCEL_URL}`);
+}
+if (process.env.FRONTEND_URL) {
+  corsOrigins.push(process.env.FRONTEND_URL.trim());
+}
 
 const secretKey = process.env.SECRET_KEY || 'dev-secret-nearu-indore-jwt-key-2026';
 

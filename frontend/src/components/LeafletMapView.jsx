@@ -92,6 +92,37 @@ const createUserLocationPin = () => {
   });
 };
 
+// Custom Community Safety Report Pin (Clearly Distinct from Places)
+const createSafetyReportPin = (severity = 'moderate') => {
+  const bgColor = severity === 'high' ? '#BE123C' : '#B45309';
+  return L.divIcon({
+    className: 'safety-report-pin',
+    html: `
+      <div style="
+        width: 30px;
+        height: 30px;
+        background: ${bgColor};
+        border: 2px solid #FEF3C7;
+        border-radius: 9999px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.28);
+        cursor: pointer;
+      ">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+          <line x1="12" y1="9" x2="12" y2="13"></line>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+      </div>
+    `,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+    popupAnchor: [0, -16]
+  });
+};
+
 export function LeafletMapView({ 
   listings = [], 
   selectedCategory = 'all', 
@@ -99,7 +130,8 @@ export function LeafletMapView({
   onViewDetails,
   onContact,
   userLocation,
-  onUserLocationFound
+  onUserLocationFound,
+  safetyReports = []
 }) {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -109,6 +141,7 @@ export function LeafletMapView({
   const [locatingUser, setLocatingUser] = useState(false);
   const [locationStatus, setLocationStatus] = useState(null);
   const [selectedPlace, setSelectedPlace] = useState(null);
+  const [showSafetyOverlay, setShowSafetyOverlay] = useState(true);
 
   // Default center: Indore, Madhya Pradesh (IET-DAVV area)
   const defaultCenter = [22.6845, 75.8792];
@@ -151,6 +184,7 @@ export function LeafletMapView({
     // Filter listings based on active category
     const activeListings = listings.filter(item => {
       if (selectedCategory === 'all') return true;
+      if (selectedCategory === 'hidden_gems' && item.is_hidden_gem) return true;
       if (selectedCategory === 'stays' && item.category === 'stays') return true;
       if (selectedCategory === 'food' && item.category === 'food') return true;
       if (selectedCategory === 'essentials' && item.category === 'essentials') return true;
@@ -166,12 +200,18 @@ export function LeafletMapView({
         icon: createCustomPin(place.category, selectedPlace?.id === place.id)
       });
 
+      const crowdBadgeHtml = place.crowd_summary && place.crowd_summary.status !== 'insufficient_data'
+        ? `<div style="margin-top: 6px; padding: 3px 6px; border-radius: 6px; background: #F5F5F4; font-size: 10px; font-weight: 700; color: #1C1917;">
+             Community Crowd: ${place.crowd_summary.crowd_level}${place.crowd_summary.estimated_wait_minutes !== null && place.crowd_summary.estimated_wait_minutes !== undefined ? ` • ~${place.crowd_summary.estimated_wait_minutes} min wait` : ''}
+           </div>`
+        : '';
+
       // Bind custom popup content
       const popupHtml = `
-        <div style="font-family: system-ui, -apple-system, sans-serif; min-width: 200px; padding: 4px;">
+        <div style="font-family: system-ui, -apple-system, sans-serif; min-width: 210px; padding: 4px;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;">
             <span style="font-size: 10px; font-weight: 800; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; background: #121417; color: #D2FC00;">
-              ${place.category.toUpperCase()}
+              ${place.is_hidden_gem ? `GEM: ${(place.gem_category || 'LOCAL').toUpperCase()}` : place.category.toUpperCase()}
             </span>
             <span style="font-size: 11px; font-weight: 700; color: #D97706;">
               Rating: ${place.rating || '4.5'}
@@ -188,6 +228,7 @@ export function LeafletMapView({
               ${place.distance_text || place.distance || 'Near DAVV'}
             </span>
           </div>
+          ${crowdBadgeHtml}
         </div>
       `;
 
@@ -201,11 +242,36 @@ export function LeafletMapView({
       latLngs.push([place.latitude, place.longitude]);
     });
 
+    // Render community safety report markers when toggle is enabled
+    if (showSafetyOverlay && Array.isArray(safetyReports)) {
+      safetyReports.forEach((rep) => {
+        if (!rep.latitude || !rep.longitude) return;
+        const safetyMarker = L.marker([rep.latitude, rep.longitude], {
+          icon: createSafetyReportPin(rep.severity)
+        });
+        const reportPopupHtml = `
+          <div style="font-family: system-ui, -apple-system, sans-serif; min-width: 210px; padding: 4px;">
+            <span style="display:inline-block; font-size: 9px; font-weight: 800; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; background: #FEF3C7; color: #92400E; margin-bottom: 4px;">
+              Community-Submitted Report • Unverified
+            </span>
+            <h4 style="margin: 0; font-size: 13px; font-weight: 800; color: #111827;">${rep.category || 'Safety Concern'}</h4>
+            <p style="margin: 2px 0 4px 0; font-size: 11px; font-weight: 600; color: #B45309;">${rep.area || 'Indore'}</p>
+            <p style="margin: 0 0 6px 0; font-size: 11px; color: #374151;">${rep.description || ''}</p>
+            <p style="margin: 0; font-size: 10px; color: #6B7280; border-top: 1px solid #E5E7EB; padding-top: 4px;">
+              Resident observation only — verify surroundings carefully.
+            </p>
+          </div>
+        `;
+        safetyMarker.bindPopup(reportPopupHtml);
+        markersLayerRef.current.addLayer(safetyMarker);
+      });
+    }
+
     // If we have markers and user hasn't zoomed in manually, fit bounds nicely
     if (latLngs.length > 0 && !userLocation) {
       mapInstanceRef.current.fitBounds(latLngs, { padding: [50, 50], maxZoom: 15 });
     }
-  }, [listings, selectedCategory, selectedPlace]);
+  }, [listings, selectedCategory, selectedPlace, safetyReports, showSafetyOverlay]);
 
   // 3. Handle User GPS Location
   const requestCurrentLocation = () => {
@@ -260,13 +326,14 @@ export function LeafletMapView({
       {/* Top Map Control Bar */}
       <div className="p-4 bg-[#121417] text-white flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 z-10">
         
-        {/* Category Filter Tabs: Food, Hostel/Stays, Essentials, All */}
+        {/* Category Filter Tabs: Food, Hostel/Stays, Essentials, Hidden Gems, All */}
         <div className="flex items-center gap-1.5 bg-stone-800 p-1 rounded-2xl overflow-x-auto">
           {[
             { id: 'all', label: 'All Places', icon: Compass },
             { id: 'stays', label: '🏠 Hostels & PGs', icon: Home },
             { id: 'food', label: '🍜 Food & Mess', icon: Utensils },
             { id: 'essentials', label: '💊 Essentials', icon: Pill },
+            { id: 'hidden_gems', label: '✨ Hidden Gems', icon: Sparkles },
           ].map((cat) => {
             const Icon = cat.icon;
             const isSelected = selectedCategory === cat.id;
@@ -287,8 +354,23 @@ export function LeafletMapView({
           })}
         </div>
 
-        {/* GPS Current Location Action Button */}
+        {/* Map Controls: Safety Layer Toggle + GPS Current Location */}
         <div className="flex items-center gap-2">
+          {safetyReports.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowSafetyOverlay((prev) => !prev)}
+              className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                showSafetyOverlay
+                  ? 'bg-amber-400 text-black'
+                  : 'bg-stone-800 text-stone-300 hover:bg-stone-700'
+              }`}
+              title="Toggle community-submitted safety concern pins"
+            >
+              <AlertCircle className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Safety Pins ({safetyReports.length})</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={requestCurrentLocation}
@@ -353,11 +435,16 @@ export function LeafletMapView({
               )}
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h4 className="text-sm sm:text-base font-extrabold text-stone-900">{selectedPlace.name}</h4>
                 <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-[#121417] text-[#D2FC00]">
-                  {selectedPlace.subcategory || selectedPlace.category}
+                  {selectedPlace.is_hidden_gem ? (selectedPlace.gem_category || 'Hidden Gem') : (selectedPlace.subcategory || selectedPlace.category)}
                 </span>
+                {selectedPlace.crowd_summary && selectedPlace.crowd_summary.status !== 'insufficient_data' && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-stone-100 text-stone-800 border border-stone-200">
+                    {selectedPlace.crowd_summary.crowd_level}
+                  </span>
+                )}
               </div>
               <p className="text-xs text-stone-500 mt-0.5">{selectedPlace.address || selectedPlace.area}</p>
             </div>
@@ -395,7 +482,7 @@ export function LeafletMapView({
 
       {/* Map Legend Footer */}
       <div className="px-4 py-2.5 bg-stone-50 border-t border-stone-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500 font-medium">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <span className="flex items-center gap-1 font-bold text-stone-700">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-600"></span> Hostels/PGs
           </span>
@@ -404,6 +491,9 @@ export function LeafletMapView({
           </span>
           <span className="flex items-center gap-1 font-bold text-stone-700">
             <span className="w-2.5 h-2.5 rounded-full bg-sky-600"></span> Essentials
+          </span>
+          <span className="flex items-center gap-1 font-bold text-amber-700">
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-600"></span> Safety Reports
           </span>
         </div>
         <span className="text-stone-400">OpenStreetMap © 2026 NearU Indore</span>

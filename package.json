@@ -1,0 +1,25 @@
+{
+  "name": "nearu-indore-mern",
+  "version": "2.0.0",
+  "private": true,
+  "description": "NearU Indore - Full-Stack MERN Student Accommodation & Living Platform",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node scripts/dev.js",
+    "dev:backend": "node backend/server.js",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend install && npm --prefix frontend run build",
+    "vercel-build": "npm --prefix frontend install && npm --prefix frontend run build",
+    "seed": "node backend/seed/seedDb.js",
+    "test": "node backend/tests/testApi.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.9.5",
+    "nodemailer": "^6.9.16"
+  }
+}

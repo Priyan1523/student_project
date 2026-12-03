@@ -4,11 +4,21 @@ import {
   Search, Filter, Star, CheckCircle, MapPin, Wifi, Wind, 
   UtensilsCrossed, Users, Phone, ExternalLink, RotateCcw, 
   ChevronDown, Layers, Navigation, Check, Map as MapIcon, ListFilter,
-  RefreshCw, Heart, Scale, AlertCircle, ShieldCheck, Clock
+  RefreshCw, Heart, Scale, AlertCircle, ShieldCheck, Clock, Sparkles, ThumbsUp
 } from 'lucide-react';
 import { LeafletMapView } from './LeafletMapView';
 import { api } from '../services/api';
 import { POPULAR_DESTINATIONS } from '../data/mockData';
+
+const GEM_SUBCATEGORIES = [
+  'Hidden Cafes',
+  'Budget Food Spots',
+  'Quiet Study Places',
+  'Affordable Shopping',
+  'Local Street Food',
+  'Peaceful Hangout Spots',
+  'Student-Friendly Places',
+];
 
 export function ProductSearchSection({ 
   selectedDestination, 
@@ -22,9 +32,12 @@ export function ProductSearchSection({
   favoriteIds = [],
   onToggleFavorite,
   recentlyViewed = [],
-  refreshTrigger = 0
+  refreshTrigger = 0,
+  safetyReports = [],
+  onOpenSuggestGem
 }) {
   const [activeCategory, setActiveCategory] = useState('all');
+  const [gemCategoryFilter, setGemCategoryFilter] = useState('all');
   const [budgetFilter, setBudgetFilter] = useState('all');
   const [distanceFilter, setDistanceFilter] = useState('all');
   const [ratingFilter, setRatingFilter] = useState('all');
@@ -73,7 +86,10 @@ export function ProductSearchSection({
   const filteredListings = useMemo(() => {
     return rawListings.filter(item => {
       // 1. Category filter
-      if (activeCategory !== 'all') {
+      if (activeCategory === 'hidden_gems') {
+        if (!item.is_hidden_gem) return false;
+        if (gemCategoryFilter !== 'all' && item.gem_category !== gemCategoryFilter) return false;
+      } else if (activeCategory !== 'all') {
         if (item.category !== activeCategory) return false;
       }
 
@@ -89,7 +105,8 @@ export function ProductSearchSection({
         const matchesDesc = (item.description || '').toLowerCase().includes(query);
         const matchesArea = (item.area || '').toLowerCase().includes(query);
         const matchesAddress = (item.address || '').toLowerCase().includes(query);
-        if (!matchesName && !matchesDesc && !matchesArea && !matchesAddress) return false;
+        const matchesGemCat = (item.gem_category || '').toLowerCase().includes(query);
+        if (!matchesName && !matchesDesc && !matchesArea && !matchesAddress && !matchesGemCat) return false;
       }
 
       // 3. Budget
@@ -120,12 +137,13 @@ export function ProductSearchSection({
       return true;
     });
   }, [
-    rawListings, activeCategory, budgetFilter, distanceFilter, 
+    rawListings, activeCategory, gemCategoryFilter, budgetFilter, distanceFilter, 
     ratingFilter, onlyFoodIncluded, onlyAc, onlyWifi, onlySavedFavorites, favoriteIds, searchFilterText
   ]);
 
   const resetAllFilters = () => {
     setActiveCategory('all');
+    setGemCategoryFilter('all');
     setBudgetFilter('all');
     setDistanceFilter('all');
     setRatingFilter('all');
@@ -137,6 +155,7 @@ export function ProductSearchSection({
   };
 
   const activeFiltersCount = [
+    gemCategoryFilter !== 'all',
     budgetFilter !== 'all',
     distanceFilter !== 'all',
     ratingFilter !== 'all',
@@ -263,10 +282,14 @@ export function ProductSearchSection({
                   { id: 'stays', label: '🏠 Hostels & PGs' },
                   { id: 'food', label: '🍜 Mess & Cafes' },
                   { id: 'essentials', label: '📍 Essentials' },
+                  { id: 'hidden_gems', label: '✨ Hidden Gems' },
                 ].map(cat => (
                   <button
                     key={cat.id}
-                    onClick={() => setActiveCategory(cat.id)}
+                    onClick={() => {
+                      setActiveCategory(cat.id);
+                      if (cat.id !== 'hidden_gems') setGemCategoryFilter('all');
+                    }}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                       activeCategory === cat.id
                         ? 'bg-[#121417] text-[#D2FC00] shadow-sm font-extrabold'
@@ -387,6 +410,48 @@ export function ProductSearchSection({
               )}
             </div>
 
+            {activeCategory === 'hidden_gems' && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-100">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setGemCategoryFilter('all')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                      gemCategoryFilter === 'all'
+                        ? 'bg-[#121417] text-[#D2FC00]'
+                        : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                    }`}
+                  >
+                    All Gems
+                  </button>
+                  {GEM_SUBCATEGORIES.map((sub) => (
+                    <button
+                      key={sub}
+                      type="button"
+                      onClick={() => setGemCategoryFilter(sub)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                        gemCategoryFilter === sub
+                          ? 'bg-[#121417] text-[#D2FC00]'
+                          : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                      }`}
+                    >
+                      {sub}
+                    </button>
+                  ))}
+                </div>
+                {onOpenSuggestGem && (
+                  <button
+                    type="button"
+                    onClick={onOpenSuggestGem}
+                    className="px-3 py-1.5 rounded-xl bg-[#D2FC00] hover:bg-[#c5ec00] text-black text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>+ Suggest Hidden Gem</span>
+                  </button>
+                )}
+              </div>
+            )}
+
           </div>
         </div>
 
@@ -401,6 +466,7 @@ export function ProductSearchSection({
               onContact={onContact}
               userLocation={userLocation}
               onUserLocationFound={onUserLocationFound}
+              safetyReports={safetyReports}
             />
           </div>
         ) : (
@@ -568,6 +634,42 @@ export function ProductSearchSection({
                                 </span>
                               )}
                             </div>
+
+                            {/* Hidden Gem & Community Crowd Indicators */}
+                            {(listing.is_hidden_gem || (listing.crowd_summary && listing.crowd_summary.status !== 'insufficient_data')) && (
+                              <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+                                {listing.is_hidden_gem && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-[#121417] text-[#D2FC00]">
+                                    <Sparkles className="w-2.5 h-2.5" />
+                                    {listing.gem_category || 'Hidden Gem'}
+                                    {listing.recommendation_count > 0 ? ` • ${listing.recommendation_count}` : ''}
+                                  </span>
+                                )}
+                                {listing.is_hidden_gem && listing.budget_note && (
+                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                    {listing.budget_note}
+                                  </span>
+                                )}
+                                {listing.crowd_summary && listing.crowd_summary.status !== 'insufficient_data' && (
+                                  <span
+                                    title={`${listing.crowd_summary.source_label || 'Community-reported'} (${listing.crowd_summary.confidence} confidence)`}
+                                    className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                                      listing.crowd_summary.crowd_level === 'Low Crowd'
+                                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                        : listing.crowd_summary.crowd_level === 'Moderate Crowd'
+                                          ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                          : 'bg-rose-50 text-rose-800 border border-rose-200'
+                                    }`}
+                                  >
+                                    <Users className="w-2.5 h-2.5" />
+                                    {listing.crowd_summary.crowd_level}
+                                    {listing.crowd_summary.estimated_wait_minutes !== null && listing.crowd_summary.estimated_wait_minutes !== undefined
+                                      ? ` • ~${listing.crowd_summary.estimated_wait_minutes}m wait`
+                                      : ''}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
 
                           {/* Action Buttons: Compare, View Details & Contact */}
@@ -627,6 +729,7 @@ export function ProductSearchSection({
                 onContact={onContact}
                 userLocation={userLocation}
                 onUserLocationFound={onUserLocationFound}
+                safetyReports={safetyReports}
               />
             </div>
 

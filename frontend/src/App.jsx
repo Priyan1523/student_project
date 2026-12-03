@@ -11,6 +11,8 @@ import { CommunitySection } from './components/CommunitySection';
 import { StarterKitSection } from './components/StarterKitSection';
 import { SmartDiscoverySection } from './components/SmartDiscoverySection';
 import { AiAssistantSection } from './components/AiAssistantSection';
+import { NoticeboardSection } from './components/NoticeboardSection';
+import { SafetyCompanionSection } from './components/SafetyCompanionSection';
 import { FinalCta } from './components/FinalCta';
 import { Footer } from './components/Footer';
 
@@ -18,6 +20,7 @@ import { Footer } from './components/Footer';
 import { ListingModal } from './components/ListingModal';
 import { ContactModal } from './components/ContactModal';
 import { ListPlaceModal } from './components/ListPlaceModal';
+import { SuggestGemModal } from './components/SuggestGemModal';
 import { AuthModal } from './components/AuthModal';
 import { AddReviewModal } from './components/AddReviewModal';
 import { ComparisonDrawer } from './components/ComparisonDrawer';
@@ -66,13 +69,31 @@ export default function App() {
   const [detailListing, setDetailListing] = useState(null);
   const [contactListing, setContactListing] = useState(null);
   const [isListPlaceOpen, setIsListPlaceOpen] = useState(false);
+  const [isSuggestGemOpen, setIsSuggestGemOpen] = useState(false);
   const [isProviderDashboardOpen, setIsProviderDashboardOpen] = useState(false);
   const [authModal, setAuthModal] = useState({ isOpen: false, mode: 'login' });
   const [reviewModal, setReviewModal] = useState({ isOpen: false, listingId: 1, listingName: 'Campus View PG' });
 
-  // Check health & sync favorites on mount / login
+  // Safety Companion shared overlay + reports state
+  const [safetyReports, setSafetyReports] = useState([]);
+  const [sharedSafetyModal, setSharedSafetyModal] = useState(null);
+
+  const loadSafetyReports = () => {
+    api.getSafetyReports()
+      .then((res) => setSafetyReports(res.data || []))
+      .catch(() => {});
+  };
+
+  // Check health & sync favorites / safety overlay on mount / login
   useEffect(() => {
     api.checkHealth().catch(() => {});
+    loadSafetyReports();
+    const safetyToken = new URLSearchParams(window.location.search).get('safety_token');
+    if (safetyToken) {
+      api.getSharedSafetyStatus(safetyToken)
+        .then((res) => setSharedSafetyModal({ token: safetyToken, status: res.data, disclaimer: res.disclaimer }))
+        .catch((err) => setSharedSafetyModal({ token: safetyToken, error: err.message || 'Shared journey link is expired or inactive.' }));
+    }
   }, []);
 
   useEffect(() => {
@@ -231,6 +252,8 @@ export default function App() {
           onToggleFavorite={handleToggleFavorite}
           recentlyViewed={recentlyViewed}
           refreshTrigger={refreshTrigger}
+          safetyReports={safetyReports}
+          onOpenSuggestGem={() => setIsSuggestGemOpen(true)}
         />
 
         {/* 6. Dedicated Mess & Tiffin Discovery (Feature D) */}
@@ -259,6 +282,14 @@ export default function App() {
           onSelectDestination={(dest) => setSelectedDestination(dest)}
         />
 
+        {/* 9b. Safety Companion (Trusted Contacts, Check-In Timer, SOS & Hazard Reports) */}
+        <SafetyCompanionSection
+          currentUser={currentUser}
+          onOpenAuth={(mode) => setAuthModal({ isOpen: true, mode: mode || 'login' })}
+          safetyReports={safetyReports}
+          onReportsUpdated={loadSafetyReports}
+        />
+
         {/* 10. Smart Vicinity Discovery */}
         <SmartDiscoverySection 
           selectedDestination={selectedDestination}
@@ -276,6 +307,19 @@ export default function App() {
         <CommunitySection
           currentUser={currentUser}
           onOpenAuth={(mode) => setAuthModal({ isOpen: true, mode: mode || 'login' })}
+        />
+
+        {/* 12b. Hyperlocal Noticeboard */}
+        <NoticeboardSection
+          currentUser={currentUser}
+          userLocation={userLocation}
+          onOpenAuth={(mode) => setAuthModal({ isOpen: true, mode: mode || 'login' })}
+          onRequestUserLocation={() => {
+            if (!navigator.geolocation) return;
+            navigator.geolocation.getCurrentPosition((pos) => {
+              setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+            });
+          }}
         />
 
         {/* 13. Final CTA */}
@@ -307,11 +351,65 @@ export default function App() {
         listing={detailListing}
         onClose={() => setDetailListing(null)}
         onContact={(listing) => setContactListing(listing)}
+        currentUser={currentUser}
+        onOpenAuth={(mode) => setAuthModal({ isOpen: true, mode: mode || 'login' })}
+        onListingUpdated={() => setRefreshTrigger((prev) => prev + 1)}
         onOpenReview={(id, name) => {
           setDetailListing(null);
           setReviewModal({ isOpen: true, listingId: id, listingName: name });
         }}
       />
+
+      <SuggestGemModal
+        isOpen={isSuggestGemOpen}
+        onClose={() => setIsSuggestGemOpen(false)}
+        currentUser={currentUser}
+        onOpenAuth={(mode) => setAuthModal({ isOpen: true, mode: mode || 'login' })}
+        onGemCreated={(gem) => {
+          setRefreshTrigger((prev) => prev + 1);
+          handleViewDetails(gem);
+        }}
+      />
+
+      {sharedSafetyModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={() => setSharedSafetyModal(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-3xl p-6 border border-stone-200 shadow-2xl space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h4 className="text-lg font-extrabold text-stone-900">Shared Safety Journey Status</h4>
+            {sharedSafetyModal.error ? (
+              <p className="text-xs font-semibold text-rose-700">{sharedSafetyModal.error}</p>
+            ) : (
+              <div className="space-y-2 text-xs text-stone-700">
+                <p><strong>Traveler:</strong> {sharedSafetyModal.status.first_name}</p>
+                <p><strong>Journey:</strong> {sharedSafetyModal.status.destination_label}</p>
+                <p><strong>Status:</strong> <span className="uppercase font-bold">{sharedSafetyModal.status.status}</span></p>
+                {sharedSafetyModal.status.last_latitude && sharedSafetyModal.status.last_longitude && (
+                  <p>
+                    <strong>Last Consented Pin:</strong> {sharedSafetyModal.status.last_latitude}, {sharedSafetyModal.status.last_longitude}
+                  </p>
+                )}
+                {sharedSafetyModal.disclaimer && (
+                  <p className="text-[11px] text-stone-500 pt-1 border-t border-stone-100">{sharedSafetyModal.disclaimer}</p>
+                )}
+              </div>
+            )}
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setSharedSafetyModal(null)}
+                className="px-4 py-2 rounded-xl bg-[#121417] text-white text-xs font-bold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ContactModal 
         listing={contactListing}

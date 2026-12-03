@@ -11,6 +11,11 @@ const UserChecklist = require('./UserChecklist');
 const UserBudget = require('./UserBudget');
 const ForumPost = require('./ForumPost');
 const ForumComment = require('./ForumComment');
+const Notice = require('./Notice');
+const TrustedContact = require('./TrustedContact');
+const SafetySession = require('./SafetySession');
+const SafetyReport = require('./SafetyReport');
+const CrowdReport = require('./CrowdReport');
 
 module.exports = {
   Counter,
@@ -28,4 +33,9 @@ module.exports = {
   UserBudget,
   ForumPost,
   ForumComment,
+  Notice,
+  TrustedContact,
+  SafetySession,
+  SafetyReport,
+  CrowdReport,
 };
