@@ -8,8 +8,8 @@
     "dev": "node scripts/dev.js",
     "dev:backend": "node backend/server.js",
     "dev:frontend": "npm --prefix frontend run dev",
-    "build": "npm --prefix frontend install && npm --prefix frontend run build",
-    "vercel-build": "npm --prefix frontend install && npm --prefix frontend run build",
+    "build": "npm --prefix frontend install --include=dev && npm --prefix frontend run build",
+    "vercel-build": "npm --prefix frontend install --include=dev && npm --prefix frontend run build",
     "seed": "node backend/seed/seedDb.js",
     "test": "node backend/tests/testApi.js"
   },
