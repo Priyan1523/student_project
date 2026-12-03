@@ -16,6 +16,9 @@ const TrustedContact = require('./TrustedContact');
 const SafetySession = require('./SafetySession');
 const SafetyReport = require('./SafetyReport');
 const CrowdReport = require('./CrowdReport');
+const UserCollection = require('./UserCollection');
+const UserActivity = require('./UserActivity');
+const Notification = require('./Notification');
 
 module.exports = {
   Counter,
@@ -38,4 +41,7 @@ module.exports = {
   SafetySession,
   SafetyReport,
   CrowdReport,
+  UserCollection,
+  UserActivity,
+  Notification,
 };

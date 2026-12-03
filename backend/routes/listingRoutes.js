@@ -11,6 +11,7 @@ const {
 const { jwtRequired, optionalJwt } = require('../middleware/auth');
 const { AREA_MAP } = require('../data/starterKitData');
 const { getCrowdSummariesByListingIds } = require('../utils/crowdSummaryHelper');
+const { recordUserActivity, createUserNotification } = require('../utils/activityHelper');
 const {
   makeCaseInsensitiveRegex,
   parseBoolFlag,
@@ -667,6 +668,27 @@ router.post('/listings/:listingId/reviews', optionalJwt, async (req, res, next) 
     });
     await newReview.save();
 
+    if (req.currentUser) {
+      await Promise.all([
+        recordUserActivity({
+          userId: req.currentUser.id,
+          actionType: 'added_review',
+          targetType: 'listing',
+          targetId: listing.id,
+          targetTitle: listing.name,
+          summary: `Reviewed ${listing.name} (${ratingInt}★)`,
+        }),
+        createUserNotification({
+          userId: req.currentUser.id,
+          type: 'review_submitted',
+          title: 'Review published',
+          message: `Your ${ratingInt}★ review for "${listing.name}" is now live.`,
+          targetType: 'listing',
+          targetId: listing.id,
+        }),
+      ]);
+    }
+
     return res.status(201).json({
       success: true,
       message: 'Review submitted successfully',
@@ -722,6 +744,43 @@ router.patch('/reviews/:reviewId', jwtRequired, async (req, res, next) => {
       success: true,
       message: 'Review updated',
       data: review.toDict({ user, listing }),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.delete('/reviews/:reviewId', jwtRequired, async (req, res, next) => {
+  try {
+    const reviewId = parseInt(req.params.reviewId, 10);
+    const review = Number.isNaN(reviewId) ? null : await Review.findOne({ id: reviewId });
+    if (!review) {
+      return res.status(404).json({ success: false, error: 'Not Found', message: 'Review not found' });
+    }
+
+    if (req.currentUser.role !== 'admin' && review.user_id !== req.currentUser.id) {
+      return res.status(403).json({
+        success: false,
+        error: 'Forbidden',
+        message: 'Not authorized to delete this review',
+      });
+    }
+
+    const listing = await Listing.findOne({ id: review.listing_id });
+    await Review.deleteOne({ id: review.id });
+
+    await recordUserActivity({
+      userId: req.currentUser.id,
+      actionType: 'deleted_review',
+      targetType: 'listing',
+      targetId: review.listing_id,
+      targetTitle: listing ? listing.name : `Place #${review.listing_id}`,
+      summary: `Deleted review for ${listing ? listing.name : `Place #${review.listing_id}`}`,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Review deleted successfully',
     });
   } catch (err) {
     return next(err);
@@ -786,6 +845,27 @@ router.post('/reports', optionalJwt, async (req, res, next) => {
       await ForumPost.updateOne({ id: targetId }, { $set: { is_reported: true } });
     }
 
+    if (req.currentUser) {
+      await Promise.all([
+        recordUserActivity({
+          userId: req.currentUser.id,
+          actionType: 'reported_info',
+          targetType,
+          targetId,
+          targetTitle: `${targetType} #${targetId}`,
+          summary: `Reported inaccurate info (${targetType} #${targetId})`,
+        }),
+        createUserNotification({
+          userId: req.currentUser.id,
+          type: 'report_logged',
+          title: 'Report submitted',
+          message: `Thank you for flagging ${targetType} #${targetId}. Our team will review it.`,
+          targetType,
+          targetId,
+        }),
+      ]);
+    }
+
     return res.status(201).json({
       success: true,
       message: 'Report submitted for moderation team review.',
@@ -840,6 +920,14 @@ router.post('/favorites', jwtRequired, async (req, res, next) => {
     const existing = await Favorite.findOne({ user_id: req.currentUser.id, listing_id: listing.id });
     if (existing) {
       await Favorite.deleteOne({ _id: existing._id });
+      await recordUserActivity({
+        userId: req.currentUser.id,
+        actionType: 'removed_saved_place',
+        targetType: 'listing',
+        targetId: listing.id,
+        targetTitle: listing.name,
+        summary: `Removed ${listing.name} from saved places`,
+      });
       return res.status(200).json({
         success: true,
         action: 'removed',
@@ -854,6 +942,14 @@ router.post('/favorites', jwtRequired, async (req, res, next) => {
       listing_id: listing.id,
     });
     await newFav.save();
+    await recordUserActivity({
+      userId: req.currentUser.id,
+      actionType: 'saved_place',
+      targetType: 'listing',
+      targetId: listing.id,
+      targetTitle: listing.name,
+      summary: `Saved ${listing.name}`,
+    });
 
     const reviewsMap = await getPublishedReviewsByListingIds([listing.id]);
     const listingDict = listing.toDict({ publishedReviews: reviewsMap.get(listing.id) || [] });

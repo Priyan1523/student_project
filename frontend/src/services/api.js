@@ -306,5 +306,75 @@ export const api = {
   submitListingCrowd: (listingId, data) => request(`/listings/${listingId}/crowd`, {
     method: 'POST',
     body: JSON.stringify(data)
-  })
+  }),
+
+  // User Profile, Social Collections, Contributions, Activity, Notifications & Recommendations
+  getMyProfile: () => request('/users/me'),
+  updateMyProfile: (data) => request('/users/me', {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  }),
+  uploadMyAvatar: (avatar_url) => request('/users/me/avatar', {
+    method: 'POST',
+    body: JSON.stringify({ avatar_url })
+  }),
+  getPublicProfile: (username) => request(`/users/profile/${encodeURIComponent(username)}`),
+
+  getMyReviews: () => request('/users/me/reviews'),
+  updateReview: (reviewId, data) => request(`/reviews/${reviewId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data)
+  }),
+  deleteReview: (reviewId) => request(`/reviews/${reviewId}`, {
+    method: 'DELETE'
+  }),
+
+  getMySavedPlaces: () => request('/users/me/saved'),
+  savePlace: (placeId) => request(`/users/me/saved/${placeId}`, {
+    method: 'POST'
+  }),
+  removeSavedPlace: (placeId) => request(`/users/me/saved/${placeId}`, {
+    method: 'DELETE'
+  }),
+
+  getMyCollections: () => request('/users/me/collections'),
+  createCollection: (data) => request('/users/me/collections', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  updateCollection: (collectionId, data) => request(`/users/me/collections/${collectionId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data)
+  }),
+  deleteCollection: (collectionId) => request(`/users/me/collections/${collectionId}`, {
+    method: 'DELETE'
+  }),
+  addPlaceToCollection: (collectionId, placeId) => request(`/users/me/collections/${collectionId}/places/${placeId}`, {
+    method: 'POST'
+  }),
+  removePlaceFromCollection: (collectionId, placeId) => request(`/users/me/collections/${collectionId}/places/${placeId}`, {
+    method: 'DELETE'
+  }),
+
+  getMyContributions: () => request('/users/me/contributions'),
+  getMySuggestions: () => request('/users/me/suggestions'),
+  submitPlaceSuggestion: (data) => request('/users/me/suggestions', {
+    method: 'POST',
+    body: JSON.stringify(data)
+  }),
+  decideSuggestion: (listingId, decision) => request(`/admin/suggestions/${listingId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ decision })
+  }),
+
+  getMyActivity: () => request('/users/me/activity'),
+  getMyNotifications: () => request('/users/me/notifications'),
+  markNotificationRead: (notifId) => request(`/users/me/notifications/${notifId}/read`, {
+    method: 'PATCH'
+  }),
+  markAllNotificationsRead: () => request('/users/me/notifications/read-all', {
+    method: 'POST'
+  }),
+
+  getMyRecommendations: () => request('/users/me/recommendations')
 };

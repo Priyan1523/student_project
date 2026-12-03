@@ -6,8 +6,9 @@ const http = require('http');
 const { connectDB } = require('../config/db');
 const { createApp } = require('../server');
 const {
-  User, Review, ForumComment, UserChecklist, UserBudget,
-  Listing, Notice, TrustedContact, SafetySession, SafetyReport, CrowdReport, ListingReport
+  User, Review, Favorite, ForumComment, UserChecklist, UserBudget,
+  Listing, Notice, TrustedContact, SafetySession, SafetyReport, CrowdReport, ListingReport,
+  UserCollection, UserActivity, Notification
 } = require('../models');
 
 async function jsonRequest(baseUrl, path, { method = 'GET', body = null, headers = {} } = {}) {
@@ -409,9 +410,182 @@ async function runTests() {
       await CrowdReport.deleteOne({ id: crowdSubmitRes.data.data.id });
     }
 
-    // Clean up test user and its checklist/budget
+    console.log('\n--- 19. Testing User Profile, Avatar Validation, Privacy & Auth Guards ---');
+    // Unauthenticated access must return 401
+    const unauthMe = await jsonRequest(baseUrl, '/users/me');
+    assert.strictEqual(unauthMe.status, 401);
+
+    r = await jsonRequest(baseUrl, '/users/me', { headers: authHeaders });
+    assert.strictEqual(r.status, 200);
+    assert(!('password_hash' in r.data.data), 'Sensitive field password_hash must never be exposed');
+
+    // Duplicate username must fail with 409
+    const dupUserRes = await jsonRequest(baseUrl, '/users/me', {
+      method: 'PUT',
+      headers: authHeaders,
+      body: { username: 'ananya_iet' },
+    });
+    assert.strictEqual(dupUserRes.status, 409);
+
+    // Invalid avatar format must return 400
+    const badAvatarRes = await jsonRequest(baseUrl, '/users/me/avatar', {
+      method: 'POST',
+      headers: authHeaders,
+      body: { avatar_url: 'data:text/plain;base64,SGVsbG8=' },
+    });
+    assert.strictEqual(badAvatarRes.status, 400);
+
+    // Valid profile update + tiny PNG avatar upload + privacy toggle
+    const tinyPngDataUri = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const profUpdRes = await jsonRequest(baseUrl, '/users/me', {
+      method: 'PUT',
+      headers: authHeaders,
+      body: {
+        name: 'Pooja Updated',
+        bio: 'CS student exploring Indore cafes and quiet study spots.',
+        occupation_or_college: 'IET-DAVV',
+        locality: 'Bhawarkua',
+        interests: ['Cafes', 'Study Spots'],
+        avatar_url: tinyPngDataUri,
+        privacy_settings: { profile_visibility: 'private', show_saved_places: false, show_activity: false },
+      },
+    });
+    assert.strictEqual(profUpdRes.status, 200);
+    assert.strictEqual(profUpdRes.data.data.locality, 'Bhawarkua');
+
+    // Public view when set to private (unauthenticated) must hide private info
+    const pubViewPrivate = await jsonRequest(baseUrl, `/users/profile/${profUpdRes.data.data.username}`);
+    assert.strictEqual(pubViewPrivate.status, 200);
+    assert.strictEqual(pubViewPrivate.data.data.is_private, true);
+    assert(!('bio' in pubViewPrivate.data.data));
+    assert(!('email' in pubViewPrivate.data.data));
+
+    console.log('\n--- 20. Testing Saved Places, Collections & My Reviews ---');
+    const saveRes = await jsonRequest(baseUrl, `/users/me/saved/${crowdListingId}`, {
+      method: 'POST',
+      headers: authHeaders,
+    });
+    assert.strictEqual(saveRes.status, 201);
+
+    const savedList = await jsonRequest(baseUrl, '/users/me/saved', { headers: authHeaders });
+    assert.strictEqual(savedList.status, 200);
+    assert(savedList.data.data.some((s) => s.listing_id === crowdListingId));
+
+    const colCreate = await jsonRequest(baseUrl, '/users/me/collections', {
+      method: 'POST',
+      headers: authHeaders,
+      body: { name: 'Best Study Spots', description: 'Calm spots near DAVV' },
+    });
+    assert.strictEqual(colCreate.status, 201);
+    const colId = colCreate.data.data.id;
+
+    r = await jsonRequest(baseUrl, `/users/me/collections/${colId}/places/${crowdListingId}`, {
+      method: 'POST',
+      headers: authHeaders,
+    });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.data.data.place_count, 1);
+
+    r = await jsonRequest(baseUrl, `/users/me/collections/${colId}`, {
+      method: 'PATCH',
+      headers: authHeaders,
+      body: { name: 'Top Study & Reading Spots' },
+    });
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.data.data.name, 'Top Study & Reading Spots');
+
+    // My reviews: create -> list -> update -> delete
+    const revCreate2 = await jsonRequest(baseUrl, `/listings/${crowdListingId}/reviews`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: { rating: 5, comment: 'Great place for daily student stay' },
+    });
+    assert.strictEqual(revCreate2.status, 201);
+    const myRevId = revCreate2.data.data.id;
+
+    const myRevs = await jsonRequest(baseUrl, '/users/me/reviews', { headers: authHeaders });
+    assert.strictEqual(myRevs.status, 200);
+    assert(myRevs.data.data.some((rv) => rv.id === myRevId));
+
+    const delRev = await jsonRequest(baseUrl, `/reviews/${myRevId}`, {
+      method: 'DELETE',
+      headers: authHeaders,
+    });
+    assert.strictEqual(delRev.status, 200);
+
+    await jsonRequest(baseUrl, `/users/me/collections/${colId}/places/${crowdListingId}`, {
+      method: 'DELETE',
+      headers: authHeaders,
+    });
+    await jsonRequest(baseUrl, `/users/me/collections/${colId}`, {
+      method: 'DELETE',
+      headers: authHeaders,
+    });
+    await jsonRequest(baseUrl, `/users/me/saved/${crowdListingId}`, {
+      method: 'DELETE',
+      headers: authHeaders,
+    });
+
+    console.log('\n--- 21. Testing Pending Place Suggestion, Contributions, Notifications, Activity & Recommendations ---');
+    const sugRes = await jsonRequest(baseUrl, '/users/me/suggestions', {
+      method: 'POST',
+      headers: authHeaders,
+      body: {
+        name: 'Test Pending Library Cafe',
+        category: 'food',
+        area: 'Bhawarkua',
+        address: 'Lane 5, Bhawarkua, Indore',
+        price: 80,
+        description: 'Quiet student tea & reading room pending verification.',
+      },
+    });
+    assert.strictEqual(sugRes.status, 201);
+    assert.strictEqual(sugRes.data.data.verification_status, 'pending');
+    const sugId = sugRes.data.data.id;
+
+    // Must NOT appear directly in public live /listings before admin approval
+    const publicListingsAfterSug = await jsonRequest(baseUrl, '/listings');
+    assert(!publicListingsAfterSug.data.data.some((l) => l.id === sugId));
+
+    // Non-admin user cannot approve suggestion (403 Forbidden)
+    const nonAdminApprove = await jsonRequest(baseUrl, `/admin/suggestions/${sugId}`, {
+      method: 'PATCH',
+      headers: authHeaders,
+      body: { decision: 'approve' },
+    });
+    assert.strictEqual(nonAdminApprove.status, 403);
+
+    const contribRes = await jsonRequest(baseUrl, '/users/me/contributions', { headers: authHeaders });
+    assert.strictEqual(contribRes.status, 200);
+    assert(contribRes.data.stats.places_added >= 1);
+
+    const notifRes = await jsonRequest(baseUrl, '/users/me/notifications', { headers: authHeaders });
+    assert.strictEqual(notifRes.status, 200);
+    assert(notifRes.data.data.length >= 1);
+
+    const readAllRes = await jsonRequest(baseUrl, '/users/me/notifications/read-all', {
+      method: 'POST',
+      headers: authHeaders,
+    });
+    assert.strictEqual(readAllRes.status, 200);
+
+    const actRes = await jsonRequest(baseUrl, '/users/me/activity', { headers: authHeaders });
+    assert.strictEqual(actRes.status, 200);
+    assert(actRes.data.data.length >= 1);
+
+    const recRes = await jsonRequest(baseUrl, '/users/me/recommendations', { headers: authHeaders });
+    assert.strictEqual(recRes.status, 200);
+    assert(recRes.data.data.length >= 1);
+
+    // Clean up test user and its checklist/budget/social records
     const testUserDoc = await User.findOne({ email: testEmail });
     if (testUserDoc) {
+      await Listing.deleteOne({ id: sugId });
+      await Favorite.deleteMany({ user_id: testUserDoc.id });
+      await Review.deleteMany({ user_id: testUserDoc.id });
+      await UserCollection.deleteMany({ user_id: testUserDoc.id });
+      await UserActivity.deleteMany({ user_id: testUserDoc.id });
+      await Notification.deleteMany({ user_id: testUserDoc.id });
       await UserChecklist.deleteOne({ user_id: testUserDoc.id });
       await UserBudget.deleteOne({ user_id: testUserDoc.id });
       await Notice.deleteMany({ user_id: testUserDoc.id });
@@ -419,7 +593,7 @@ async function runTests() {
       await User.deleteOne({ id: testUserDoc.id });
     }
 
-    console.log('\n>>> ALL 18 MERN BACKEND API TEST SUITES PASSED SUCCESSFULLY! <<<');
+    console.log('\n>>> ALL 21 MERN BACKEND API TEST SUITES PASSED SUCCESSFULLY! <<<');
   } finally {
     server.close();
   }

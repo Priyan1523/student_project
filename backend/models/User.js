@@ -23,6 +23,15 @@ const userSchema = new mongoose.Schema(
     smoking_preference: { type: String, default: null },
     study_habit: { type: String, default: null },
     bio: { type: String, default: null },
+    avatar_url: { type: String, default: null },
+    occupation_or_college: { type: String, default: null },
+    locality: { type: String, default: null },
+    interests: { type: [String], default: [] },
+    privacy_settings: {
+      profile_visibility: { type: String, enum: ['public', 'private'], default: 'public' },
+      show_saved_places: { type: Boolean, default: true },
+      show_activity: { type: Boolean, default: true },
+    },
   },
   { collection: 'users' }
 );
@@ -104,6 +113,7 @@ userSchema.methods.clearOtp = function clearOtp() {
 };
 
 userSchema.methods.toDict = function toDict() {
+  const privacy = this.privacy_settings || {};
   return {
     id: this.id,
     username: this.username,
@@ -112,6 +122,44 @@ userSchema.methods.toDict = function toDict() {
     role: this.role,
     user_type: this.user_type,
     is_verified: Boolean(this.is_verified),
+    avatar_url: this.avatar_url || null,
+    bio: this.bio || '',
+    occupation_or_college: this.occupation_or_college || this.course || '',
+    locality: this.locality || this.location || '',
+    interests: Array.isArray(this.interests) ? this.interests : [],
+    privacy_settings: {
+      profile_visibility: privacy.profile_visibility === 'private' ? 'private' : 'public',
+      show_saved_places: privacy.show_saved_places !== false,
+      show_activity: privacy.show_activity !== false,
+    },
+    created_at: this.created_at ? this.created_at.toISOString() : null,
+  };
+};
+
+userSchema.methods.toPublicProfile = function toPublicProfile() {
+  const privacy = this.privacy_settings || {};
+  const isPrivate = privacy.profile_visibility === 'private';
+  if (isPrivate) {
+    return {
+      id: this.id,
+      username: this.username,
+      name: this.name || this.full_name || this.username,
+      is_private: true,
+      privacy_settings: { profile_visibility: 'private' },
+    };
+  }
+  return {
+    id: this.id,
+    username: this.username,
+    name: this.name || this.full_name || this.username,
+    user_type: this.user_type,
+    is_verified: Boolean(this.is_verified),
+    avatar_url: this.avatar_url || null,
+    bio: this.bio || '',
+    occupation_or_college: this.occupation_or_college || this.course || '',
+    locality: this.locality || this.location || '',
+    interests: Array.isArray(this.interests) ? this.interests : [],
+    is_private: false,
     created_at: this.created_at ? this.created_at.toISOString() : null,
   };
 };

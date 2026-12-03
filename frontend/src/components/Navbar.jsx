@@ -1,8 +1,37 @@
-import React, { useState } from 'react';
-import { Compass, Menu, X, ArrowRight, ShieldCheck, Sparkles, MapPin, User, LogOut, GraduationCap, Briefcase, Building2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Compass, Menu, X, ArrowRight, ShieldCheck, Sparkles, MapPin, User, LogOut, GraduationCap, Briefcase, Building2, Bell } from 'lucide-react';
+import { api } from '../services/api';
 
-export function Navbar({ currentUser, onLogout, onOpenAuth, onOpenListPlace, onOpenProviderDashboard, onNavigateSection }) {
+export function Navbar({ currentUser, onLogout, onOpenAuth, onOpenListPlace, onOpenProviderDashboard, onOpenProfile, onNavigateSection }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!currentUser) {
+      setNotifications([]);
+      setUnreadCount(0);
+      setNotifOpen(false);
+      return;
+    }
+    api.getMyNotifications()
+      .then((res) => {
+        setNotifications(res.data || []);
+        setUnreadCount(res.unread_count || 0);
+      })
+      .catch(() => {});
+  }, [currentUser]);
+
+  const handleMarkAllRead = async () => {
+    try {
+      await api.markAllNotificationsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+      setUnreadCount(0);
+    } catch {
+      // ignore
+    }
+  };
 
   const navLinks = [
     { name: 'Stays', target: 'stays' },
@@ -69,9 +98,16 @@ export function Navbar({ currentUser, onLogout, onOpenAuth, onOpenListPlace, onO
         {/* Desktop Actions */}
         <div className="hidden md:flex items-center gap-2.5">
           {currentUser ? (
-            <div className="flex items-center gap-2 bg-stone-100 p-1.5 rounded-2xl border border-stone-200">
-              <div className="flex items-center gap-1.5 px-3 py-1 bg-white rounded-xl shadow-xs">
-                {currentUser.user_type === 'working' ? (
+            <div className="flex items-center gap-2 bg-stone-100 p-1.5 rounded-2xl border border-stone-200 relative">
+              <button
+                type="button"
+                onClick={() => onOpenProfile && onOpenProfile('for_you')}
+                title="Open Profile, Saved Places & Collections"
+                className="flex items-center gap-1.5 px-3 py-1 bg-white hover:bg-stone-50 rounded-xl shadow-xs cursor-pointer transition-colors"
+              >
+                {currentUser.avatar_url ? (
+                  <img src={currentUser.avatar_url} alt="" className="w-4 h-4 rounded-full object-cover" />
+                ) : currentUser.user_type === 'working' ? (
                   <Briefcase className="w-3.5 h-3.5 text-blue-600" />
                 ) : (
                   <GraduationCap className="w-3.5 h-3.5 text-emerald-600" />
@@ -79,7 +115,59 @@ export function Navbar({ currentUser, onLogout, onOpenAuth, onOpenListPlace, onO
                 <span className="text-xs font-extrabold text-stone-900 truncate max-w-[110px]">
                   {currentUser.name || currentUser.username}
                 </span>
-              </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setNotifOpen((prev) => !prev)}
+                title="Notifications"
+                className="relative p-1.5 hover:bg-stone-200 rounded-xl text-stone-700 cursor-pointer"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-black flex items-center justify-center">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 top-12 w-72 bg-white rounded-2xl border border-stone-200 shadow-xl p-3 space-y-2 z-50">
+                  <div className="flex items-center justify-between border-b border-stone-100 pb-2">
+                    <span className="text-xs font-extrabold text-stone-900">Notifications</span>
+                    {unreadCount > 0 && (
+                      <button type="button" onClick={handleMarkAllRead} className="text-[11px] font-bold text-stone-500 hover:text-black underline cursor-pointer">
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+                  {notifications.length === 0 ? (
+                    <p className="text-xs text-stone-500 py-2 text-center">No notifications yet.</p>
+                  ) : (
+                    <div className="max-h-56 overflow-y-auto space-y-1.5">
+                      {notifications.slice(0, 6).map((n) => (
+                        <div key={n.id} className={`p-2 rounded-xl text-[11px] ${n.is_read ? 'bg-stone-50' : 'bg-[#D2FC00]/25'}`}>
+                          <span className="font-bold text-stone-900 block">{n.title}</span>
+                          <span className="text-stone-600">{n.message}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {onOpenProfile && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifOpen(false);
+                        onOpenProfile('activity_privacy');
+                      }}
+                      className="w-full py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-bold text-stone-800 cursor-pointer"
+                    >
+                      View All in Profile
+                    </button>
+                  )}
+                </div>
+              )}
+
               {onOpenProviderDashboard && (
                 <button
                   onClick={onOpenProviderDashboard}
@@ -119,12 +207,16 @@ export function Navbar({ currentUser, onLogout, onOpenAuth, onOpenListPlace, onO
         {/* Mobile Hamburger Button */}
         <div className="flex md:hidden items-center gap-2">
           {currentUser ? (
-            <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-200 text-xs font-bold">
-              <span>{currentUser.name?.split(' ')[0] || 'User'}</span>
-              <button onClick={onLogout} className="text-stone-500 hover:text-rose-600 ml-1">
-                <LogOut className="w-3 h-3" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => onOpenProfile && onOpenProfile('for_you')}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-200 text-xs font-bold cursor-pointer"
+            >
+              <span>{(currentUser.name || currentUser.username || 'User').split(' ')[0]}</span>
+              {unreadCount > 0 && (
+                <span className="px-1.5 rounded-full bg-rose-600 text-white text-[9px]">{unreadCount}</span>
+              )}
+            </button>
           ) : (
             <button
               onClick={() => onOpenAuth('register')}
@@ -157,6 +249,19 @@ export function Navbar({ currentUser, onLogout, onOpenAuth, onOpenListPlace, onO
               {item.name}
             </button>
           ))}
+          {currentUser && onOpenProfile && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenProfile('for_you');
+                setMobileMenuOpen(false);
+              }}
+              className="w-full text-left px-4 py-2 text-sm font-semibold text-stone-800 hover:bg-white rounded-xl transition-colors flex items-center justify-between"
+            >
+              <span>My Profile &amp; Collections</span>
+              <User className="w-4 h-4 text-stone-600" />
+            </button>
+          )}
           <button
             onClick={() => {
               if (currentUser && onOpenProviderDashboard) {
@@ -174,7 +279,19 @@ export function Navbar({ currentUser, onLogout, onOpenAuth, onOpenListPlace, onO
             </span>
           </button>
 
-          {!currentUser && (
+          {currentUser ? (
+            <button
+              type="button"
+              onClick={() => {
+                onLogout();
+                setMobileMenuOpen(false);
+              }}
+              className="w-full text-left px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 rounded-xl transition-colors flex items-center justify-between"
+            >
+              <span>Log Out</span>
+              <LogOut className="w-4 h-4" />
+            </button>
+          ) : (
             <div className="flex gap-2 pt-2 border-t border-black/[0.04]">
               <button
                 onClick={() => {

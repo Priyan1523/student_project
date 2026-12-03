@@ -25,6 +25,7 @@ import { AuthModal } from './components/AuthModal';
 import { AddReviewModal } from './components/AddReviewModal';
 import { ComparisonDrawer } from './components/ComparisonDrawer';
 import { ProviderDashboardModal } from './components/ProviderDashboardModal';
+import { ProfileModal } from './components/ProfileModal';
 
 import { MOCK_LISTINGS, POPULAR_DESTINATIONS } from './data/mockData';
 import { api } from './services/api';
@@ -71,6 +72,7 @@ export default function App() {
   const [isListPlaceOpen, setIsListPlaceOpen] = useState(false);
   const [isSuggestGemOpen, setIsSuggestGemOpen] = useState(false);
   const [isProviderDashboardOpen, setIsProviderDashboardOpen] = useState(false);
+  const [profileModal, setProfileModal] = useState({ isOpen: false, tab: 'for_you' });
   const [authModal, setAuthModal] = useState({ isOpen: false, mode: 'login' });
   const [reviewModal, setReviewModal] = useState({ isOpen: false, listingId: 1, listingName: 'Campus View PG' });
 
@@ -206,6 +208,7 @@ export default function App() {
         onOpenAuth={(mode) => setAuthModal({ isOpen: true, mode: mode || 'login' })}
         onOpenListPlace={() => setIsListPlaceOpen(true)}
         onOpenProviderDashboard={() => setIsProviderDashboardOpen(true)}
+        onOpenProfile={(tab) => setProfileModal({ isOpen: true, tab: tab || 'for_you' })}
         onNavigateSection={handleNavigateSection}
       />
 
@@ -431,6 +434,25 @@ export default function App() {
         currentUser={currentUser}
         onOpenListPlace={() => setIsListPlaceOpen(true)}
         onListingsUpdated={() => setRefreshTrigger((prev) => prev + 1)}
+      />
+
+      <ProfileModal
+        isOpen={profileModal.isOpen}
+        initialTab={profileModal.tab}
+        onClose={() => setProfileModal({ isOpen: false, tab: 'for_you' })}
+        currentUser={currentUser}
+        onProfileUpdated={(updatedUser) => {
+          setCurrentUser(updatedUser);
+          localStorage.setItem('nearu_user', JSON.stringify(updatedUser));
+        }}
+        onViewPlace={handleViewDetails}
+        onSavedSync={(removedId) => {
+          setFavoriteIds((prev) => {
+            const next = prev.filter((id) => id !== removedId);
+            localStorage.setItem('nearu_favorites', JSON.stringify(next));
+            return next;
+          });
+        }}
       />
 
       <AuthModal 
