@@ -40,9 +40,13 @@ function verifyOtpHash(inputOtp, storedHash, salt = '') {
 async function sendOtpEmail(toEmail, otpCode, appName = 'NearU Indore') {
   const { server, port, username, password, fromEmail, useTls } = config.smtp;
 
-  if (!server || !username) {
+  if (!server || !username || !password) {
     console.info(`[DEV/SANDBOX EMAIL] SMTP not configured. OTP generated for ${toEmail}. (Code concealed for security)`);
-    return { success: true, message: 'Development mode: OTP generated and processed successfully.' };
+    return {
+      success: false,
+      configured: false,
+      message: 'SMTP email server is not configured on this deployment.',
+    };
   }
 
   const textBody = `Hello,

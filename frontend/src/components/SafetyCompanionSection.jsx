@@ -24,10 +24,10 @@ const AREA_OPTIONS = [
 ];
 
 const DEFAULT_HELPLINES = [
-  { name: 'National Emergency Helpline', number: '112' },
-  { name: 'Women Helpline MP / Police', number: '1090' },
-  { name: 'Ambulance / Medical Emergency', number: '108' },
-  { name: 'Cyber Crime Helpline', number: '1930' },
+  { label: 'All-India Emergency Helpline', number: '112' },
+  { label: 'Women Helpline MP / Police', number: '1090' },
+  { label: 'Ambulance / Medical Emergency', number: '108' },
+  { label: 'Cyber Crime Helpline', number: '1930' },
 ];
 
 export function SafetyCompanionSection({ currentUser, onOpenAuth, safetyReports = [], onReportsUpdated }) {
@@ -317,7 +317,9 @@ export function SafetyCompanionSection({ currentUser, onOpenAuth, safetyReports 
               >
                 <PhoneCall className="w-3.5 h-3.5 text-rose-600" />
                 <span>{h.number}</span>
-                <span className="text-[10px] font-medium text-stone-500 hidden sm:inline">({h.name.split(' ')[0]})</span>
+                <span className="text-[10px] font-medium text-stone-500 hidden sm:inline">
+                  ({(h.label || h.name || 'Helpline').split(' ')[0]})
+                </span>
               </a>
             ))}
           </div>

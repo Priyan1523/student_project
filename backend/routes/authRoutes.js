@@ -67,11 +67,16 @@ router.post('/auth/register', async (req, res, next) => {
 
     const emailResult = await sendOtpEmail(email, otp);
     const token = generateToken(user);
+    const smtpUnconfigured = !emailResult.success && emailResult.configured === false;
 
     const responseData = {
       success: true,
-      message: `Registration successful. A 6-digit verification code has been sent to ${email}.`,
-      otp_required: true,
+      message: emailResult.success
+        ? `Registration successful. A 6-digit verification code has been sent to ${email}.`
+        : smtpUnconfigured
+          ? 'Account created! Email OTP service is not configured on the server yet, so you have been signed in directly.'
+          : `Account created, but email delivery failed (${emailResult.message}).`,
+      otp_required: emailResult.success,
       email_sent: emailResult.success,
       token,
       user: user.toDict(),
@@ -126,8 +131,10 @@ router.post('/auth/send-otp', async (req, res, next) => {
 
     const emailResult = await sendOtpEmail(email, otp);
     const responseData = {
-      success: true,
-      message: `A fresh verification code has been dispatched to ${email}.`,
+      success: emailResult.success,
+      message: emailResult.success
+        ? `A fresh verification code has been dispatched to ${email}.`
+        : emailResult.message || 'Email delivery failed.',
       email_sent: emailResult.success,
     };
 
@@ -135,7 +142,7 @@ router.post('/auth/send-otp', async (req, res, next) => {
       responseData._test_otp = otp;
     }
 
-    return res.status(200).json(responseData);
+    return res.status(emailResult.success || config.isTesting ? 200 : 503).json(responseData);
   } catch (err) {
     return next(err);
   }

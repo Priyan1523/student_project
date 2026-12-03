@@ -39,6 +39,16 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login', onAuthSucces
         user_type: userType
       });
 
+      if (res.otp_required === false && res.token && res.user) {
+        localStorage.setItem('nearu_token', res.token);
+        localStorage.setItem('nearu_user', JSON.stringify(res.user));
+        if (onAuthSuccess) {
+          onAuthSuccess(res.user, res.token);
+        }
+        onClose();
+        return;
+      }
+
       setSuccessMsg(res.message || `Verification code sent to ${email}`);
       setStep('otp');
     } catch (err) {
